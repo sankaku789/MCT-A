@@ -1,0 +1,23 @@
+THIRD-PARTY NOTICES
+
+パック本体のライセンス:
+  作者が作成・改変した部分は CC BY 4.0 です（LICENSE参照）。
+  以下の第三者素材は除外され、それぞれの権利者の条件に従います。
+
+車体モデル・ドア音:
+  水音車両 MCT-A
+  作者: 水音車両（meitetsu600V）
+  元データ: MCTA_base.zip
+  利用規約: 水音車両公開作品利用規約「個別事項A」
+  https://minatocc.com/archives/650
+  - 本パックは MCTA_base.zip の車体モデルおよびドア音を RTM から MTR4 向けに改造・移植したものです。
+  - 改造部分・スクリプト等は本パック側で作成・変更しています。
+  - 一部モデルパーツ: 山城タカミ氏製作 TTK+（MCTA_base.zip の readme に記載のクレジット）
+
+行き先表示フォント:
+  DotGothic16 Regular (https://github.com/google/fonts/tree/main/ofl/dotgothic16)
+  Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)
+  SIL Open Font License 1.1: assets/mtr/fonts/dotgothic16-ofl.txt
+  - 車外LED表示の実行時描画に使用しています（フォントファイルは未改変で同梱）。
+
+今後素材を追加した場合は、このファイルに出典・ライセンスを追記すること。

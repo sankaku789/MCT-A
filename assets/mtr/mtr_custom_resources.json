@@ -1,0 +1,502 @@
+{
+  "vehicles": [
+    {
+      "id": "mct_a_n_mc",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Narrow | Mc (Head cab car)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 2.88,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, narrow body. Control motor car with cab.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_n/mct_a_n_mc.obj",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_mc.png",
+          "modelPropertiesResource": "mtr:mct_a_n/mc_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_mc.png",
+          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_n_t",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Narrow | T (Trailer)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 2.88,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, narrow body. Trailer.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_n/mct_a_n_t.obj",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_t.png",
+          "modelPropertiesResource": "mtr:mct_a_n/t_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_t.png",
+          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_n_m",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Narrow | M (Motor car)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 2.88,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, narrow body. Motor car.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_n/mct_a_n_m.obj",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_m.png",
+          "modelPropertiesResource": "mtr:mct_a_n/m_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_m.png",
+          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_n_tc",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Narrow | Tc (Tail cab car)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 2.88,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, narrow body. Control trailer with cab.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_n/mct_a_n_tc.obj",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_tc.png",
+          "modelPropertiesResource": "mtr:mct_a_n/tc_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_n/org_mct_a_n_tc.png",
+          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_n/bogie.obj",
+          "textureResource": "mtr:mct_a_n/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_w_mc",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Wide | Mc (Head cab car)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 3.04,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, wide body. Control motor car with cab.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_w/mct_a_w_mc.obj",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_mc.png",
+          "modelPropertiesResource": "mtr:mct_a_w/mc_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_mc.png",
+          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_w_t",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Wide | T (Trailer)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 3.04,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, wide body. Trailer.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_w/mct_a_w_t.obj",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_t.png",
+          "modelPropertiesResource": "mtr:mct_a_w/t_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_t.png",
+          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_w_m",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Wide | M (Motor car)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 3.04,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, wide body. Motor car.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_w/mct_a_w_m.obj",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_m.png",
+          "modelPropertiesResource": "mtr:mct_a_w/m_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_m.png",
+          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    },
+    {
+      "id": "mct_a_w_tc",
+      "scriptId": "mct_a_displays",
+      "name": "MCT-A Wide | Tc (Tail cab car)",
+      "color": "F00000",
+      "transportMode": "TRAIN",
+      "length": 20.42,
+      "width": 3.04,
+      "bogie1Position": -6.8,
+      "bogie2Position": 6.8,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "MCT-A (Minato Commuter Train A) 4-car commuter train, wide body. Control trailer with cab.",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:mct_a_w/mct_a_w_tc.obj",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_tc.png",
+          "modelPropertiesResource": "mtr:mct_a_w/tc_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a_w/org_mct_a_w_tc.png",
+          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:mct_a_w/bogie.obj",
+          "textureResource": "mtr:mct_a_w/dt138.png",
+          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
+          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.0,
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorCloseSoundTime": 0.5
+    }
+  ],
+  "vehicleScripts": [
+    {
+      "id": "mct_a_displays",
+      "scriptLocations": ["mtr:scripts/mct_a_displays.js"]
+    }
+  ],
+  "signs": [],
+  "rails": [],
+  "objects": [],
+  "lifts": []
+}

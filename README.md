@@ -1,0 +1,99 @@
+# MCT-A (Minato Commuter Train A) — MTR4 Resource Pack
+
+架空の通勤電車「MCT-A」をMTR4に追加するリソースパックです。
+標準幅（narrow）と広幅（wide）の車両を、それぞれ4車種ずつ収録しています。
+
+## 確認環境
+
+- Minecraft 1.20.1（pack_format 15）
+- MTR 4.0.5
+- JCM (MTR Scripting) 2.2.2
+
+車内LCD・車外LED・UVカットガラスなどの表示機能には **JCM 2.2** が必要です。
+
+## 収録車両
+
+ID形式: `mct_a_<幅>_<役割>`
+
+| 幅 | 説明 | 車幅 |
+|---|---|---:|
+| `n` | 標準幅 | 2.88 m |
+| `w` | 広幅 | 3.04 m |
+
+| 役割 | 説明 |
+|---|---|
+| `mc` | 先頭寄り運転台（Mc） |
+| `t` | 付随車（T） |
+| `m` | 電動車（M、パンタグラフ付き） |
+| `tc` | 末尾寄り運転台（Tc） |
+
+**連結順（物理的な編成順）:** Mc → T → M → Tc
+
+### モデル仕様
+
+| 項目 | 内容 |
+|---|---|
+| 全長 | 20.42 m（Z -10.21 ～ +10.21） |
+| レール面 | Y = 0（車輪下端） |
+| 床面高さ | レール面から約1.04 m |
+| 台車中心 | -6.8 m / +6.8 m（DT138、`bogie.obj`） |
+| ドア | `doorFL` / `doorBL` / `doorFR` / `doorBR`、ガラス付きドアは `doorFL1..` 系。開閉時にZ方向へ±0.6875 m移動 |
+
+## 主な特徴
+
+- 車外LED行先表示（DotGothic16）
+- 車内LCD表示（次駅・停車駅、路線図、直通案内、号車表示）
+  - 左右の路線図は進行方向に合わせて切り替わります
+  - 終点まで6駅になると駅名を固定し、矢印で現在位置を進めます
+  - 停車中の英語表示は「Now stopping at」です
+- ドア開閉に連動する緑のUVカットガラス表現
+- 進行方向に連動する前照灯・尾灯、丸形前照灯
+- ドア音
+- 貫通扉の通行と乗降判定用のインテリアマーカー
+
+> 走行音は含まれていません。各自で追加してください。
+
+## 使い方
+
+1. このフォルダを Minecraft の `resourcepacks` フォルダに配置します。
+2. Minecraft のリソースパック設定で有効化します。
+3. 車両選択画面から MCT-A の車両を選び、`Mc → T → M → Tc` の順に連結します。
+4. リソースパック変更後は、ゲーム内で `F3 + T` を押して再読み込みできます。
+
+## ファイル構成
+
+```text
+assets/mtr/
+  mtr_custom_resources.json : 車両・車両スクリプト・サウンドの定義
+  mct_a_n/                  : 標準幅のモデル・テクスチャ・properties
+  mct_a_w/                  : 広幅のモデル・テクスチャ・properties
+  scripts/mct_a_displays.js : JCM 2.2用 車内LCD・車外LED・UVカットガラス描画
+  fonts/                    : DotGothic16フォントとOFLライセンス
+  sounds/mct_a/             : ドア音とサウンド設定
+  sounds.json               : サウンドイベント定義
+```
+
+## 技術メモ
+
+- モデルは `MCTA_base.zip` を RTM MQO から MTR4 向けに変換したものです。変換スクリプトはこのパックには含まれていません。
+- OBJ は `flipTextureV = true`（BlenderエクスポートのV方向）です。
+- 車内LCD・車外LED・UVカットガラスは `mct_a_displays.js` が実行時に描画します。
+- 横長の前照灯・尾灯は `headlight_glow` / `taillight_glow`、丸形前照灯は `projector_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
+- 詳細なパーツ構成や描画条件は、各車両の `*_properties.json` と OBJ/MTL を参照してください。
+
+スクリプトの構文確認:
+
+```bash
+node --check assets/mtr/scripts/mct_a_displays.js
+```
+
+## ライセンス・クレジット
+
+本パックの作者が作成・改変した部分（独自スクリプト、テクスチャ、改造した車体モデル・設定・ドキュメント等）は **CC BY 4.0** で提供します（[LICENSE](LICENSE) 参照）。
+
+以下の第三者素材はパック本体のライセンスから除外され、それぞれの条件に従います。詳細な出典・変更点は [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) を参照してください。
+
+- 車体モデル・ドア音: 水音車両 MCT-A（個別事項A）
+  - 一部モデルパーツ: 山城タカミ氏製作 TTK+
+- 車外行先表示フォント: DotGothic16 Regular（SIL OFL 1.1）
+

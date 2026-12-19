@@ -1,0 +1,8 @@
+newmtl bogie
+Ka 0.2 0.2 0.2
+Kd 1.0 1.0 1.0
+Ks 0.08 0.08 0.08
+Ns 6.0
+d 1.0
+map_Kd dt138.png
+illum 2

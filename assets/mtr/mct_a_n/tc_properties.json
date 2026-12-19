@@ -1,0 +1,2036 @@
+{
+  "parts": [
+    {
+      "names": [
+        "exterior"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "Interior",
+        "Interior_floor_ends"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "front"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "in_car_equipment"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "in_car_equipment_mx"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "through_door"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "hood"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "lambord"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "equipment"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "cable"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "cab"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "skirt"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p1_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p2_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p3_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL_p4_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p1_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p2_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p3_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL_p4_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p1_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p2_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p3_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR_p4_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p1_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p2_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p3_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR_p4_inside"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL1_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL1_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL1_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFL1_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL1_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL1_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL1_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBL1_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR1_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR1_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR1_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorFR1_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR1_p1"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR1_p2"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR1_p3"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "doorBR1_p4"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": -11.0,
+      "doorAnimationType": "R179",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "alpha"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "INTERIOR_TRANSLUCENT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "lightF"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "headlight"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "taillight"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "NORMAL",
+      "renderStage": "EXTERIOR",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "headlight_glow"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "ON_ROUTE_BACKWARDS",
+      "renderStage": "LIGHT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "projector_glow"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "ON_ROUTE_BACKWARDS",
+      "renderStage": "LIGHT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    },
+    {
+      "names": [
+        "taillight_glow"
+      ],
+      "positionDefinitions": [
+        "at_origin"
+      ],
+      "condition": "ON_ROUTE_FORWARDS",
+      "renderStage": "LIGHT",
+      "type": "NORMAL",
+      "displayXPadding": 0.0,
+      "displayYPadding": 0.0,
+      "displayColorCjk": "FF9900",
+      "displayColor": "FF9900",
+      "displayMaxLineHeight": 1.5,
+      "displayCjkSizeRatio": 2.0,
+      "displayOptions": [],
+      "displayPadZeros": 0.0,
+      "displayType": "DESTINATION",
+      "displayDefaultText": "Not In Service",
+      "doorXMultiplier": 0.0,
+      "doorZMultiplier": 0.0,
+      "doorAnimationType": "STANDARD",
+      "renderFromOpeningDoorTime": 0,
+      "renderUntilOpeningDoorTime": 0,
+      "renderFromClosingDoorTime": 0,
+      "renderUntilClosingDoorTime": 0,
+      "flashOffTime": 0,
+      "flashOnTime": 0
+    }
+  ],
+  "modelYOffset": 0.0,
+  "gangwayInnerSideResource": "",
+  "gangwayInnerTopResource": "",
+  "gangwayInnerBottomResource": "",
+  "gangwayOuterSideResource": "",
+  "gangwayOuterTopResource": "",
+  "gangwayOuterBottomResource": "",
+  "gangwayWidth": 1.5,
+  "gangwayHeight": 2.25,
+  "gangwayYOffset": 1.0,
+  "gangwayZOffset": 0.5,
+  "barrierInnerSideResource": "",
+  "barrierInnerTopResource": "",
+  "barrierInnerBottomResource": "",
+  "barrierOuterSideResource": "",
+  "barrierOuterTopResource": "",
+  "barrierOuterBottomResource": "",
+  "barrierWidth": 2.25,
+  "barrierHeight": 1.0,
+  "barrierYOffset": 1.25,
+  "barrierZOffset": 0.25
+}
