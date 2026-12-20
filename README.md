@@ -65,8 +65,10 @@ ID形式: `mct_a_<幅>_<役割>`
 ```text
 assets/mtr/
   mtr_custom_resources.json : 車両・車両スクリプト・サウンドの定義
-  mct_a_n/                  : 標準幅のモデル・テクスチャ・properties
-  mct_a_w/                  : 広幅のモデル・テクスチャ・properties
+  mct_a/n/                  : 標準幅のモデル・テクスチャ
+  mct_a/w/                  : 広幅のモデル・テクスチャ
+  properties_mct_a_*.json   : 幅・車種別の描画設定
+  definition_mct_a_*.json   : 幅別のパーツ配置定義
   scripts/mct_a_displays.js : JCM 2.2用 車内LCD・車外LED・UVカットガラス描画
   fonts/                    : DotGothic16フォントとOFLライセンス
   sounds/mct_a/             : MCT-A付属のドア音（Eidan 9000系サウンド使用時は未使用）
@@ -80,7 +82,7 @@ assets/mtr/
 - 車内LCD・車外LED・UVカットガラスは `mct_a_displays.js` が実行時に描画します。
 - 車両定義の `bveSoundBaseResource` に `eidan_9000` を設定し、MTR4本体同梱のEidan 9000系サウンド（走行音・ドア音）を使用しています。
 - 横長の前照灯・尾灯は `headlight_glow` / `taillight_glow`、丸形前照灯は `projector_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
-- 詳細なパーツ構成や描画条件は、各車両の `*_properties.json` と OBJ/MTL を参照してください。
+- 詳細なパーツ構成や描画条件は、各車両の `properties_mct_a_*.json` と OBJ/MTL を参照してください。
 
 スクリプトの構文確認:
 
