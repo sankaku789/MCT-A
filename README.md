@@ -48,10 +48,10 @@ ID形式: `mct_a_<幅>_<役割>`
   - 停車中の英語表示は「Now stopping at」です
 - ドア開閉に連動する緑のUVカットガラス表現
 - 進行方向に連動する前照灯・尾灯、丸形前照灯
-- ドア音
+- 走行音・ドア音：MTR4本体のEidan 9000系サウンドを使用
 - 貫通扉の通行と乗降判定用のインテリアマーカー
 
-> 走行音は含まれていません。各自で追加してください。
+> 走行音・ドア音はMTR4本体に同梱されたEidan 9000系のサウンドを参照しています（このパックに音源ファイルは同梱していません）。
 
 ## 使い方
 
@@ -69,7 +69,7 @@ assets/mtr/
   mct_a_w/                  : 広幅のモデル・テクスチャ・properties
   scripts/mct_a_displays.js : JCM 2.2用 車内LCD・車外LED・UVカットガラス描画
   fonts/                    : DotGothic16フォントとOFLライセンス
-  sounds/mct_a/             : ドア音とサウンド設定
+  sounds/mct_a/             : MCT-A付属のドア音（Eidan 9000系サウンド使用時は未使用）
   sounds.json               : サウンドイベント定義
 ```
 
@@ -78,6 +78,7 @@ assets/mtr/
 - モデルは `MCTA_base.zip` を RTM MQO から MTR4 向けに変換したものです。変換スクリプトはこのパックには含まれていません。
 - OBJ は `flipTextureV = true`（BlenderエクスポートのV方向）です。
 - 車内LCD・車外LED・UVカットガラスは `mct_a_displays.js` が実行時に描画します。
+- 車両定義の `bveSoundBaseResource` に `eidan_9000` を設定し、MTR4本体同梱のEidan 9000系サウンド（走行音・ドア音）を使用しています。
 - 横長の前照灯・尾灯は `headlight_glow` / `taillight_glow`、丸形前照灯は `projector_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
 - 詳細なパーツ構成や描画条件は、各車両の `*_properties.json` と OBJ/MTL を参照してください。
 
