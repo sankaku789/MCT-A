@@ -1,4 +1,4 @@
-// JCM 2.2: shared exterior LED, one numbered LCD texture per car.
+// JCM 2.2: shared exterior LED and formation LCD, with a small per-car number overlay.
 function label(value, cycle) {
     var parts = String(value || '').split('||')[0].split('|');
     for (var i = 0; i < parts.length; i++) {
@@ -31,7 +31,19 @@ function service(vehicle, cycle) {
     return [route, dest, String(Number(vehicle.getDepartureIndex()) + 1), data.getThisRouteColor()];
 }
 
-var fallbackFont = new java.awt.Font('SansSerif', 1, 96);
+var fontCache = {};
+
+function uiFont(style, size) {
+    var key = style + ':' + size;
+    var font = fontCache[key];
+    if (!font) {
+        font = new java.awt.Font('SansSerif', style, size);
+        fontCache[key] = font;
+    }
+    return font;
+}
+
+var fallbackFont = uiFont(1, 96);
 var dotFont = Resources.readFont(Resources.id('mtr:fonts/dotgothic16.ttf'));
 var displayFont = dotFont ? dotFont.deriveFont(java.awt.Font.BOLD, 96) : fallbackFont;
 
@@ -123,12 +135,19 @@ function stopName(stop, cycle) {
     return stop && stop.name ? label(stop.name, cycle) : '';
 }
 
-function atRouteStart(stops, data, cycle) {
-    if (!stops || !stops.size()) return false;
-    var first = stops.get(0);
-    if (first.platform && data.getThisPlatformId() != 0 &&
-        String(first.platform.getId()) === String(data.getThisPlatformId())) return true;
-    return stopName(first, cycle) === label(data.getThisStationName(), cycle);
+// Reuse only the station-name conversion for the current display cycle.
+function displayLabel(state, value, cycle) {
+    if (state.labelCycle !== cycle) {
+        state.labelCycle = cycle;
+        state.labelCache = {};
+    }
+    var key = String(value || '');
+    var text = state.labelCache[key];
+    if (typeof text !== 'string') {
+        text = label(key, cycle);
+        state.labelCache[key] = text;
+    }
+    return text;
 }
 
 var lcdStopCount = 6;
@@ -168,8 +187,7 @@ function routeStartIndex(stops, data, cycle) {
 // Only cache stops belonging to the route used for the service and destination.
 function lcdRouteStops(vehicle, routeId) {
     var stops = vehicle.getThisRouteStops();
-    if (!stops || !stops.size()) return null;
-    var route = stops.get(0).route;
+    var route = stops && stops.size() ? stops.get(0).route : null;
     if (route && String(route.getId()) === routeId) return stops;
     var next = vehicle.getNextRouteStops();
     var nextRoute = next && next.size() ? next.get(0).route : null;
@@ -180,8 +198,8 @@ function lcdRouteStops(vehicle, routeId) {
 // check the rail under the train's front before waiting for the doors to open.
 function atTerminalRail(vehicle, rail, incoming, data) {
     if (rail < 0) return false;
-    if (incoming.distance >= 0 && Math.abs(incoming.distance - rail) <= 1.2) return true;
-    // After an early route switch the old stop distance may not match the new route rail.
+    // A platform rail can extend past a red signal. Prefer a known stopping point.
+    if (incoming.distance >= 0) return Math.abs(incoming.distance - rail) <= 1.2;
     var path = vehicle.getPathData();
     var index = vehicle.getRailIndex(rail, true);
     if (index < 0 || index >= path.size()) return false;
@@ -190,6 +208,16 @@ function atTerminalRail(vehicle, rail, incoming, data) {
     if (incoming.platformId && String(platform) === incoming.platformId) return true;
     return String(platform) === String(data.getThisPlatformId()) &&
         label(data.getThisStationName(), 0) === label(incoming.name, 0);
+}
+
+// The same first-stop check applies to prefetch and late data after arrival.
+function connection(vehicle, data, from, nextId, terminal) {
+    if (!nextId || nextId == 0 || String(nextId) === from) return null;
+    var stops = lcdRouteStops(vehicle, String(nextId));
+    if (!stops || stops.size() < 2 || stopName(stops.get(0), 0) !== label(terminal, 0)) return null;
+    return {from: from, to: String(nextId), stops: stops, reversed: vehicle.isReversed(),
+        route: String(data.getNextRouteNumber()), destination: String(data.getNextRouteDestination()),
+        name: String(data.getNextRouteName()), color: data.getNextRouteColor()};
 }
 
 function lcdInfo(vehicle, values, cycle, state) {
@@ -202,8 +230,9 @@ function lcdInfo(vehicle, values, cycle, state) {
     var rawRouteId = String(data.getThisRouteId());
     var routeId = haveRoute ? rawRouteId : '';
     var routeKey = haveRoute ? routeId + ':' + vehicle.isReversed() : '';
-    var atPlatform = vehicle.isOnRoute() && data.getThisPlatformId() != 0;
-    var atRest = atPlatform && vehicle.getSpeedMs() === 0;
+    var onRoute = vehicle.isOnRoute();
+    var atRest = onRoute && vehicle.getSpeedMs() === 0 &&
+        !!(data.getThisPlatformId() != 0 || state.incoming || state.atTerminal);
     var dwelling = atRest && (vehicle.getDoorValue() > 0 || vehicle.getElapsedDwellTime() > 0 ||
         (vehicle.isDoorOpening && vehicle.isDoorOpening()));
     var rail = atRest && vehicle.getRailProgress ? vehicle.getRailProgress() : -1;
@@ -212,79 +241,69 @@ function lcdInfo(vehicle, values, cycle, state) {
     var incoming = state.incoming;
     var nextId = data.getNextRouteId ? data.getNextRouteId() : 0;
     var reversed = vehicle.isReversed();
+    var blank = rawRouteId === '0' || rawRouteId === '';
     if (!atRest) state.atTerminal = null;
-    if (state.through && state.through.from !== routeId) state.through = null;
-    if (state.pendingThrough && state.pendingThrough.from !== routeId) state.pendingThrough = null;
-    // Drop a prefetched route as soon as it stops matching the current approach.
-    // Keep it across a brief blank/0 route while MTR updates platform data.
+    if (!onRoute) {
+        state.incoming = incoming = null;
+        state.prefetchedRoute = state.pendingThrough = state.through = null;
+    }
+    // A zero ID is not a cancellation. A confirmed change of route or direction is.
+    var active = state.through;
+    if (active) {
+        // IDs can flicker even after the first correct update at the terminal.
+        // Once on the new route, nextId refers to the following connection.
+        var onConnection = rawRouteId === active.to;
+        var changed = (!blank && rawRouteId !== active.from) ||
+            (nextId != 0 && String(nextId) !== active.to);
+        if (active.reversed !== reversed ||
+            (onConnection ? !state.atTerminal && haveRoute : changed)) state.through = null;
+    }
+    var pending = state.pendingThrough;
+    if (pending && (pending.reversed !== reversed || (!blank && rawRouteId !== pending.from))) {
+        state.pendingThrough = null;
+    }
     var prefetched = state.prefetchedRoute;
     if (prefetched && (prefetched.reversed !== reversed ||
-        (rawRouteId !== '0' && rawRouteId !== '' &&
-            rawRouteId !== prefetched.from && rawRouteId !== prefetched.to) ||
+        (!blank && rawRouteId !== prefetched.from && rawRouteId !== prefetched.to) ||
         (rawRouteId !== prefetched.to && nextId != 0 && String(nextId) !== prefetched.to))) {
-        state.prefetchedRoute = null;
-        prefetched = null;
+        state.prefetchedRoute = prefetched = null;
     }
-    var arrived = incoming && atRest && (
+    // Service metadata can already describe the terminal at the previous stop.
+    // After departure, distances may restart at zero on the connecting route.
+    if (incoming && vehicle.getSpeedMs() > 0) incoming.departed = true;
+    var atPrevious = incoming && atRest && !incoming.departed && rail >= 0 &&
+        incoming.previousDistance >= 0 && Math.abs(rail - incoming.previousDistance) <= 1.2;
+    var arrived = incoming && atRest && !atPrevious && (
+        atTerminalRail(vehicle, rail, incoming, data) ||
         (dwelling && ((incoming.platformId && incoming.platformId === String(data.getThisPlatformId())) ||
-            label(data.getThisStationName(), cycle) === label(incoming.name, cycle))) ||
-        atTerminalRail(vehicle, rail, incoming, data));
-    if (!arrived && incoming && atRest && routeKey !== state.mapRoute && haveRoute) {
-        var newRouteStops = lcdRouteStops(vehicle, rawRouteId);
-        if (!newRouteStops && prefetched && prefetched.to === rawRouteId) newRouteStops = prefetched.stops;
-        if (atRouteStart(newRouteStops, data, cycle)) arrived = true;
-    }
+            label(data.getThisStationName(), 0) === label(incoming.name, 0))));
     if (arrived) {
-        state.atTerminal = {name: incoming.name, routeKey: state.mapRoute};
-        // Keep retrying the outgoing route even if the train departs before JCM loads it.
-        if (routeKey === state.mapRoute) state.pendingThrough = {name: incoming.name, from: routeId};
-        if (prefetched && haveRoute &&
-            ((rawRouteId === prefetched.from && nextId != 0 && String(nextId) === prefetched.to) ||
-             rawRouteId === prefetched.to) &&
-            stopName(prefetched.stops.get(0), 0) === label(incoming.name, 0)) {
-            state.through = prefetched;
-            state.pendingThrough = null;
-        }
+        state.atTerminal = {name: incoming.name, routeKey: state.mapRoute, from: incoming.from, reversed: reversed};
+        state.pendingThrough = state.atTerminal;
+        state.through = prefetched;
         state.prefetchedRoute = null;
-    }
-    // Right before arrival MTR may clear the route/platform briefly. Keep the
-    // incoming service visible until the arrival check instead of flashing 回送.
-    if (incoming && !arrived && !state.through && routeKey !== state.mapRoute && vehicle.isOnRoute()) {
-        return {stations: state.mapStops.map(function (name) { return label(name, cycle); }),
-                mapIndex: state.mapIndex, current: false, route: label(incoming.route, cycle),
-                destination: label(incoming.destination, cycle), color: incoming.color,
-                english: cycle % 2 === 1, reversed: incoming.reversed};
-    }
-    // During the final approach, cache the outgoing route for an immediate arrival switch.
-    if (incoming && !arrived && !state.through && haveRoute &&
-        routeKey === state.mapRoute && !state.prefetchedRoute &&
-        nextId != 0 && String(nextId) !== routeId) {
-        var prefetchStops = lcdRouteStops(vehicle, String(nextId));
-        if (prefetchStops && stopName(prefetchStops.get(0), 0) === label(incoming.name, 0)) {
-            state.prefetchedRoute = {from: routeId, to: String(nextId), stops: prefetchStops,
-                route: String(data.getNextRouteNumber()), destination: String(data.getNextRouteDestination()),
-                name: String(data.getNextRouteName()), color: data.getNextRouteColor(),
-                reversed: reversed};
+    } else if (incoming && !state.through) {
+        if (!prefetched && rawRouteId === incoming.from) {
+            state.prefetchedRoute = connection(vehicle, data, incoming.from, nextId, incoming.name);
         }
+        return {stations: state.mapStops.map(function (name) { return displayLabel(state, name, cycle); }),
+                mapIndex: state.mapIndex, current: !!(atPrevious || dwelling),
+                route: label(incoming.route, cycle), destination: label(incoming.destination, cycle),
+                color: incoming.color, english: cycle % 2 === 1, reversed: incoming.reversed,
+                routeRaw: incoming.route, destRaw: incoming.destination, nameRaw: incoming.routeName};
     }
-    // The current route ID can lag behind the actual stop. Use the outgoing
-    // service only if its first stop is the terminal we just reached.
-    var waiting = state.atTerminal && state.atTerminal.routeKey === routeKey;
-    var transferName = waiting ? state.atTerminal.name :
-        (state.pendingThrough && state.pendingThrough.from === routeId ? state.pendingThrough.name : '');
-    if (haveRoute && !state.through && transferName) {
-        if (nextId != 0 && String(nextId) !== routeId) {
-            var outgoing = lcdRouteStops(vehicle, String(nextId));
-            if (outgoing && stopName(outgoing.get(0), 0) === label(transferName, 0)) {
-                state.through = {from: routeId, to: String(nextId), stops: outgoing,
-                    route: String(data.getNextRouteNumber()), destination: String(data.getNextRouteDestination()),
-                    name: String(data.getNextRouteName()), color: data.getNextRouteColor()};
-                state.pendingThrough = null;
-            }
-        }
+    // Retry a late connection even after departure, but not after a reversal.
+    var terminalStop = state.atTerminal;
+    var waiting = terminalStop && terminalStop.reversed === reversed &&
+        (blank || terminalStop.routeKey === routeKey);
+    var transfer = waiting ? terminalStop : state.pendingThrough;
+    if (!state.through && transfer && (blank || rawRouteId === transfer.from)) {
+        state.through = connection(vehicle, data, transfer.from, nextId, transfer.name);
     }
+    if (state.through) state.pendingThrough = null;
     var through = state.through;
     if (through) {
+        haveRoute = true;
         routeId = through.to;
         routeKey = routeId + ':' + vehicle.isReversed();
     }
@@ -314,7 +333,8 @@ function lcdInfo(vehicle, values, cycle, state) {
         // Freeze the route window in motion, not the language or the arrow.
         if (stops && (stopped || !state.mapStops.length || routeKey !== state.mapRoute)) {
             var index = nearIndex >= 0 ? nearIndex : routeStartIndex(stops, data, cycle);
-            if (waiting && !through) index = stops.size() - 1;
+            if (through && (state.atTerminal || routeKey !== state.mapRoute)) index = 0;
+            else if (waiting && !through) index = stops.size() - 1;
             if (index >= 0) {
                 // Once the destination fits, move the marker instead of the station names.
                 var start = Math.min(index, Math.max(0, stops.size() - lcdStopCount));
@@ -332,16 +352,19 @@ function lcdInfo(vehicle, values, cycle, state) {
                     if (index === stops.size() - 2 && state.mapStops.length) {
                         var last = stops.get(index + 1);
                         state.incoming = {
+                            from: routeId, previousDistance: stops.get(index).distance,
+                            departed: !atRest, routeName: String(nameRaw || ''),
                             distance: last.distance, name: String(last.name),
                             platformId: last.platform ? String(last.platform.getId()) : '',
                             route: String(routeRaw || route), destination: String(destRaw || destination),
                             color: color, reversed: reversed
                         };
+                        if (!through) state.prefetchedRoute = connection(vehicle, data, routeId, nextId, last.name);
                     }
                 }
             }
         }
-        stations = state.mapStops.map(function (name) { return label(name, cycle); });
+        stations = state.mapStops.map(function (name) { return displayLabel(state, name, cycle); });
         if (!stations.length) {
             // Do not cache this temporary pair: retry the full list even after departure.
             var current = label(data.getThisStationName(), cycle);
@@ -368,7 +391,7 @@ function lcdInfo(vehicle, values, cycle, state) {
 
 function paintGlow(texture, lcd) {
     // Full-resolution translucent copy for a crisp, subtle emissive overlay.
-    // Copy the entire car-specific LCD; a cleared corner renders black on LIGHT.
+    // Copy the entire shared LCD; a cleared corner renders black on LIGHT.
     var g = texture.graphics;
     g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC, 0.18));
     g.drawImage(lcd.bufferedImage, 0, 0, null);
@@ -381,18 +404,18 @@ function fittedText(g, value, center, y, width, size, fill, bold, minSize) {
     if (!value) return;
     var style = bold ? 1 : 0;
     var fitted = size;
-    var font = new java.awt.Font('SansSerif', style, fitted);
+    var font = uiFont(style, fitted);
     var fm = g.getFontMetrics(font);
     var w = fm.stringWidth(value);
     if (w > width) {
         var low = minSize, high = size;
         while (low < high) {
             var mid = Math.ceil((low + high) / 2);
-            var test = g.getFontMetrics(new java.awt.Font('SansSerif', style, mid)).stringWidth(value);
+            var test = g.getFontMetrics(uiFont(style, mid)).stringWidth(value);
             if (test <= width) low = mid; else high = mid - 1;
         }
         fitted = low;
-        font = new java.awt.Font('SansSerif', style, fitted);
+        font = uiFont(style, fitted);
         fm = g.getFontMetrics(font);
         w = fm.stringWidth(value);
     }
@@ -410,7 +433,7 @@ function paintInfoScreen(g, info) {
     var white = java.awt.Color.WHITE;
     function draw(value, center, y, width, size, fill, bold) {
         if (!value) return;
-        var font = new java.awt.Font('SansSerif', bold ? 1 : 0, size);
+        var font = uiFont(bold ? 1 : 0, size);
         var fm = g.getFontMetrics(font);
         var transform = g.getTransform();
         var w = fm.stringWidth(value);
@@ -451,13 +474,13 @@ function paintInfoScreen(g, info) {
     draw('for ' + destEn, 660, 520, 390, 34, black, true);
 }
 
-function paintLcd(texture, info, carNumber) {
+function paintLcd(texture, info) {
     // Each half of the texture is a complete screen, ordered by the side in panels().
     for (var side = 0; side < 2; side++) {
         var g = texture.graphics.create(side * 1024, 0, 1024, 576);
         try {
             // Screen-right points toward Mc (+Z) on the +X wall, toward Tc on -X.
-            paintLcdSide(g, info, carNumber, side === 0 ? !info.reversed : info.reversed);
+            paintLcdSide(g, info, side === 0 ? !info.reversed : info.reversed);
         } finally {
             g.dispose();
         }
@@ -465,7 +488,32 @@ function paintLcd(texture, info, carNumber) {
     texture.upload();
 }
 
-function paintLcdSide(g, info, carNumber, pointsLeft) {
+// Car numbers sit in this screen-local box, overlaid per car on all 8 screens.
+var carNumberBox = {x: 957, y: 6, width: 64, height: 44};
+
+function paintCarNumber(texture, carNumber) {
+    var g = texture.graphics;
+    var ink = new java.awt.Color(0x151515);
+    var white = java.awt.Color.WHITE;
+    var box = carNumberBox;
+    g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+    g.setColor(ink);
+    g.fillRect(0, 0, box.width, box.height);
+    var value = String(carNumber);
+    var font = uiFont(1, 41);
+    var fm = g.getFontMetrics(font);
+    var w = fm.stringWidth(value);
+    var transform = g.getTransform();
+    g.setFont(font);
+    g.setColor(white);
+    g.translate(989 - box.x, 28 - box.y);
+    g.scale(Math.min(1, 56 / w), 1);
+    g.drawString(value, -w / 2, (fm.getAscent() - fm.getDescent()) / 2);
+    g.setTransform(transform);
+    texture.upload();
+}
+
+function paintLcdSide(g, info, pointsLeft) {
     var stations = info.stations, english = info.english;
     var ink = new java.awt.Color(0x151515);
     var white = java.awt.Color.WHITE;
@@ -473,7 +521,7 @@ function paintLcdSide(g, info, carNumber, pointsLeft) {
     g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
     function text(value, center, y, width, size, fill) {
         if (!value) return;
-        var font = new java.awt.Font('SansSerif', 1, size);
+        var font = uiFont(1, size);
         var fm = g.getFontMetrics(font);
         var transform = g.getTransform();
         var w = fm.stringWidth(value);
@@ -488,7 +536,6 @@ function paintLcdSide(g, info, carNumber, pointsLeft) {
     g.fillRect(0, 0, 1024, 576);
     g.setColor(white);
     g.fillRect(7, 185, 1010, 384);
-    text(String(carNumber), 989, 28, 56, 41, white);
     text(english ? 'Car' : '号車', 989, 62, 54, 19, white);
     if (!stations.length) {
         text(info.destination, 512, 92, 844, 90, white);
@@ -596,7 +643,7 @@ function glassTravel(vehicle) {
 function windowGlass(id, left, right) {
     var wide = id.indexOf('_w_') >= 0;
     var scale = id === 'mct_a_n_tc' ? 1.002476 : 1;
-    var texture = 'mtr:' + (wide ? 'mct_a_w' : 'mct_a_n') + '/alpha.png';
+    var texture = 'mtr:mct_a/' + (wide ? 'w' : 'n') + '/alpha.png';
     var result = [];
     function pane(s, center, halfWidth) {
         var x = s * (wide ? 1.43994 : 1.35994) * scale;
@@ -624,7 +671,7 @@ function windowGlass(id, left, right) {
     return result;
 }
 
-function panels(texture, lcd, glow, id) {
+function panels(texture, lcd, glow, number, numberGlow, id) {
     var result = [];
     var wide = id.indexOf('_w_') >= 0;
     // Narrow Tc was exported at a slightly different scale.
@@ -632,6 +679,16 @@ function panels(texture, lcd, glow, id) {
     function point(x, y, z) {
         // JCM's car drawing origin is one block above the OBJ origin.
         return new Vector3f(x * scale, y * scale - 1, z * scale);
+    }
+    // Match the LCD's base, lit and glow passes in front of the shared screen.
+    function numberLayer(image, stage, depth) {
+        function corner(tx, ty) {
+            return point(s * (depth + 0.0308 * ty), 3.2977 - 0.2092 * ty, left + (right - left) * tx);
+        }
+        result.push(QuadDrawCall.create().texture(image.identifier).renderType(stage)
+            .normal(0, -1, 0)
+            .quad(corner(ntx0, nty0), corner(ntx0, nty1), corner(ntx1, nty1), corner(ntx1, nty0))
+            .uv(0, 0, 1, 1));
     }
     // Left and right edges as viewed from outside, inset within the bezel.
     function panel(row, lx, lz, rx, rz, bottom, top, nx, ny, nz) {
@@ -654,6 +711,9 @@ function panels(texture, lcd, glow, id) {
     }
     // Tilted advertising faces above the doors, 3 mm towards the aisle.
     var centers = [-7.2897, -2.4299, 2.4299, 7.2897];
+    var box = carNumberBox;
+    var ntx0 = box.x / 1024, ntx1 = (box.x + box.width) / 1024;
+    var nty0 = box.y / 576, nty1 = (box.y + box.height) / 576;
     for (var s = -1; s <= 1; s += 2) {
         var u = s < 0 ? 0 : 0.5;
         for (var i = 0; i < centers.length; i++) {
@@ -677,6 +737,9 @@ function panels(texture, lcd, glow, id) {
                 .quad(point(s * 1.1533, 3.2977, left), point(s * 1.1841, 3.0885, left),
                       point(s * 1.1841, 3.0885, right), point(s * 1.1533, 3.2977, right))
                 .uv(u, 0, u + 0.5, 1));
+            numberLayer(number, 'INTERIOR', 1.1530);
+            numberLayer(number, 'LIGHT_2', 1.1527);
+            numberLayer(numberGlow, 'LIGHT', 1.1524);
         }
     }
     return result;
@@ -684,8 +747,12 @@ function panels(texture, lcd, glow, id) {
 
 function create(ctx, state, vehicle) {
     ctx.setDataFetchMode('MANDATORY');
-    state.lcds = {};
-    state.glows = {};
+    state.lcd = new GraphicsTexture(2048, 576);
+    state.glow = new GraphicsTexture(2048, 576);
+    state.carNumbers = {};
+    state.carNumberGlows = {};
+    state.labelCycle = -1;
+    state.labelCache = {};
     state.stoppedAt = -1;
     state.texture = new GraphicsTexture(512, 384);
     state.panels = {};
@@ -720,20 +787,23 @@ function render(ctx, state, vehicle) {
     }
     var lcdKey = JSON.stringify(info);
     var lcdChanged = lcdKey !== state.lcdKey;
+    if (lcdChanged) {
+        paintLcd(state.lcd, info);
+        paintGlow(state.glow, state.lcd);
+    }
     var travel = glassTravel(vehicle);
     var cars = ctx.getMyCars();
     for (var i = 0; i < cars.length; i++) {
         var car = cars[i];
         var id = String(vehicle.getVehicleId(car));
-        var created = !state.lcds[car];
+        var created = !state.carNumbers[car];
         if (created) {
-            state.lcds[car] = new GraphicsTexture(2048, 576);
-            state.glows[car] = new GraphicsTexture(2048, 576);
-            state.panels[car] = panels(state.texture, state.lcds[car], state.glows[car], id);
-        }
-        if (created || lcdChanged) {
-            paintLcd(state.lcds[car], info, car + 1);
-            paintGlow(state.glows[car], state.lcds[car]);
+            state.carNumbers[car] = new GraphicsTexture(carNumberBox.width, carNumberBox.height);
+            paintCarNumber(state.carNumbers[car], car + 1);
+            state.carNumberGlows[car] = new GraphicsTexture(carNumberBox.width, carNumberBox.height);
+            paintGlow(state.carNumberGlows[car], state.carNumbers[car]);
+            state.panels[car] = panels(state.texture, state.lcd, state.glow,
+                state.carNumbers[car], state.carNumberGlows[car], id);
         }
         var manager = ctx.getCarRenderManager(car);
         var list = state.panels[car];
@@ -751,7 +821,11 @@ function render(ctx, state, vehicle) {
 }
 
 function dispose(ctx, state, vehicle) {
-    for (var car in state.lcds) state.lcds[car].close();
-    for (var car in state.glows) state.glows[car].close();
+    for (var car in state.carNumbers) {
+        if (state.carNumbers[car]) state.carNumbers[car].close();
+        if (state.carNumberGlows[car]) state.carNumberGlows[car].close();
+    }
+    if (state.lcd) state.lcd.close();
+    if (state.glow) state.glow.close();
     if (state.texture) state.texture.close();
 }

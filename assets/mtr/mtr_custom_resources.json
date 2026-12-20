@@ -17,35 +17,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_n/mct_a_n_mc.obj",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_mc.png",
-          "modelPropertiesResource": "mtr:mct_a_n/mc_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/mct_a_n_mc.obj",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_mc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_mc.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_mc.png",
-          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_mc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
@@ -79,35 +79,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_n/mct_a_n_t.obj",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_t.png",
-          "modelPropertiesResource": "mtr:mct_a_n/t_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/mct_a_n_t.obj",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_t.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_t.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_t.png",
-          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_t.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
@@ -141,35 +141,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_n/mct_a_n_m.obj",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_m.png",
-          "modelPropertiesResource": "mtr:mct_a_n/m_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/mct_a_n_m.obj",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_m.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_m.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_m.png",
-          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_m.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
@@ -203,35 +203,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_n/mct_a_n_tc.obj",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_tc.png",
-          "modelPropertiesResource": "mtr:mct_a_n/tc_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/mct_a_n_tc.obj",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_tc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_tc.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_n/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_n/org_mct_a_n_tc.png",
-          "modelPropertiesResource": "mtr:mct_a_n/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/n/org_mct_a_n_tc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_n/bogie.obj",
-          "textureResource": "mtr:mct_a_n/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_n/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_n/positions.json",
+          "modelResource": "mtr:mct_a/n/bogie.obj",
+          "textureResource": "mtr:mct_a/n/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_n_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_n.json",
           "flipTextureV": true
         }
       ],
@@ -265,35 +265,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_w/mct_a_w_mc.obj",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_mc.png",
-          "modelPropertiesResource": "mtr:mct_a_w/mc_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/mct_a_w_mc.obj",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_mc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_mc.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_mc.png",
-          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_mc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
@@ -327,35 +327,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_w/mct_a_w_t.obj",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_t.png",
-          "modelPropertiesResource": "mtr:mct_a_w/t_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/mct_a_w_t.obj",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_t.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_t.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_t.png",
-          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_t.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
@@ -389,35 +389,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_w/mct_a_w_m.obj",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_m.png",
-          "modelPropertiesResource": "mtr:mct_a_w/m_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/mct_a_w_m.obj",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_m.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_m.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_m.png",
-          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_m.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
@@ -451,35 +451,35 @@
       "tags": [],
       "models": [
         {
-          "modelResource": "mtr:mct_a_w/mct_a_w_tc.obj",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_tc.png",
-          "modelPropertiesResource": "mtr:mct_a_w/tc_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/mct_a_w_tc.obj",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_tc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_tc.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         },
         {
-          "modelResource": "mtr:mct_a_w/interior_markers.bbmodel",
-          "textureResource": "mtr:mct_a_w/org_mct_a_w_tc.png",
-          "modelPropertiesResource": "mtr:mct_a_w/interior_markers_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/interior_markers.bbmodel",
+          "textureResource": "mtr:mct_a/w/org_mct_a_w_tc.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_interior_markers.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": false
         }
       ],
       "bogie1Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
       "bogie2Models": [
         {
-          "modelResource": "mtr:mct_a_w/bogie.obj",
-          "textureResource": "mtr:mct_a_w/dt138.png",
-          "modelPropertiesResource": "mtr:mct_a_w/bogie_properties.json",
-          "positionDefinitionsResource": "mtr:mct_a_w/positions.json",
+          "modelResource": "mtr:mct_a/w/bogie.obj",
+          "textureResource": "mtr:mct_a/w/dt138.png",
+          "modelPropertiesResource": "mtr:properties_mct_a_w_bogie.json",
+          "positionDefinitionsResource": "mtr:definition_mct_a_w.json",
           "flipTextureV": true
         }
       ],
