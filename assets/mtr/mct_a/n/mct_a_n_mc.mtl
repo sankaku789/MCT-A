@@ -45,3 +45,17 @@ Ks 0.0 0.0 0.0
 Ns 0.0
 d 1.0
 illum 1
+
+newmtl mat_lamp_off
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd lamp_off.png
+
+newmtl mat_lamp_lens
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+d 1.0
+illum 1
+map_Kd lamp_lens.png

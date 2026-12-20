@@ -107,6 +107,9 @@ function paint(texture, route, dest, number, color) {
     } else {
         fit(dest || route, 0, 256, 512);
     }
+    // Keep the destination and service number LEDs at 80% brightness.
+    g.setColor(new java.awt.Color(51 << 24, true));
+    g.fillRect(0, 0, 512, 384);
     // 32 LED rows per panel. Translucent gaps keep small text legible at a distance.
     g.setColor(new java.awt.Color(140 << 24, true));
     for (var x = 3; x < 512; x += 4) g.fillRect(x, 0, 1, 384);
@@ -692,7 +695,7 @@ function panels(texture, lcd, glow, number, numberGlow, id) {
     }
     // Left and right edges as viewed from outside, inset within the bezel.
     function panel(row, lx, lz, rx, rz, bottom, top, nx, ny, nz) {
-        result.push(QuadDrawCall.create().texture(texture.identifier).renderType('INTERIOR')
+        result.push(QuadDrawCall.create().texture(texture.identifier).renderType('LIGHT')
             .normal(nx, ny, nz)
             .quad(point(lx, top, lz), point(lx, bottom, lz),
                   point(rx, bottom, rz), point(rx, top, rz))
