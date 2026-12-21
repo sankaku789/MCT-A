@@ -754,7 +754,7 @@ function routeStopsCompatible(a, b) {
     return true;
 }
 
-function routeValidateConnection(transition, snapshot) {
+function routeValidateConnection(transition, snapshot, source) {
     if (!transition || !snapshot) return false;
     if (!snapshot.routeId) return false;
     if (transition.expectedNextRouteId && transition.expectedNextRouteId !== snapshot.routeId) return false;
@@ -763,7 +763,7 @@ function routeValidateConnection(transition, snapshot) {
     var terminal = transition.terminal;
     var first = stops[0];
     if (!first || !first.name) return false;
-    if (!routeSameStation(first.name, terminal.stationName)) return false;
+    if (source !== 'LOOP' && !routeSameStation(first.name, terminal.stationName)) return false;
     for (var i = 0; i < stops.length; i++) {
         var stop = stops[i];
         if (!stop || !stop.name) return false;
@@ -808,6 +808,23 @@ function routeCandidateFromNext(obs, transition) {
         source: 'NEXT',
         truncated: false,
         sameRouteId: target === transition.fromRouteId
+    };
+}
+
+function routeCandidateFromLoop(s, obs, transition) {
+    if (!s.active || !s.active.stops || s.active.stops.length < 2) return null;
+    if (!obs.rawNextRouteId || obs.rawNextRouteId !== transition.fromRouteId) return null;
+    if (transition.fromRouteId !== s.active.routeId) return null;
+    var routeId = s.active.routeId;
+    var stops = routeCloneStops(s.active.stops, routeId);
+    var meta = routeMetaFor(obs, routeId, stops, 'THIS');
+    var snapshot = routeMakeSnapshot(routeId, stops, meta.meta);
+    if (!routeMetadataReady(snapshot)) return null;
+    return {
+        snapshot: snapshot,
+        source: 'LOOP',
+        truncated: false,
+        sameRouteId: true
     };
 }
 
@@ -1021,7 +1038,7 @@ function routeChooseCandidate(s, transition, candidates, obs) {
     for (var i = 0; i < candidates.length; i++) {
         var candidate = candidates[i];
         if (!candidate || !candidate.snapshot || !candidate.snapshot.routeId) continue;
-        if (!routeCandidateMatchesTerminal(candidate.snapshot, transition)) continue;
+        if (candidate.source !== 'LOOP' && !routeCandidateMatchesTerminal(candidate.snapshot, transition)) continue;
         valid.push(candidate);
     }
     if (!valid.length) return null;
@@ -1066,7 +1083,7 @@ function routeChooseCandidate(s, transition, candidates, obs) {
         }
     }
 
-    var priority = { NEXT: 3, THIS: 2, ALL: 1 };
+    var priority = { NEXT: 3, THIS: 2, ALL: 1, LOOP: 0 };
     var primary = valid[0];
     for (var p = 1; p < valid.length; p++) {
         var other = valid[p];
@@ -1139,7 +1156,7 @@ function routeCachePartialReason(transition, pending) {
 function routeCacheStatus(s, transition, pending) {
     if (!pending || !pending.snapshot || !pending.snapshot.routeId) return 'EMPTY';
     if (pending.truncated) return 'PARTIAL';
-    if (!routeValidateConnection(transition, pending.snapshot)) return 'PARTIAL';
+    if (!routeValidateConnection(transition, pending.snapshot, pending.source)) return 'PARTIAL';
     return 'READY';
 }
 
@@ -1285,6 +1302,19 @@ function routePrefetchNextRoute(s, obs, now) {
     if (allCandidate) candidates.push(allCandidate);
     var thisCandidate = routeCandidateFromThis(obs, transition);
     if (thisCandidate) candidates.push(thisCandidate);
+    if (!candidates.length) {
+        // Some JCM depots repeat the same route ID for a circular service and
+        // do not expose a second stop-list copy.  MTR reporting nextRouteId ===
+        // currentRouteId at the terminal identifies the next lap.
+        var loopCandidate = routeCandidateFromLoop(s, obs, transition);
+        if (loopCandidate) {
+            candidates.push(loopCandidate);
+            routeLogOnce(s, 'loop-candidate:' + transition.id, 'loop-candidate', {
+                routeId: loopCandidate.snapshot.routeId,
+                stationCount: loopCandidate.snapshot.stops.length
+            });
+        }
+    }
 
     if (!candidates.length) {
         routeLogOnce(s, 'no-candidates:' + transition.id, 'no-next-candidates', {
@@ -1549,9 +1579,18 @@ function routeUpdateProgress(s, obs, position, now) {
     var n = stops.length;
     if (position.stopped && position.stoppedIndex >= 0) {
         var index = Math.max(0, Math.min(n - 1, position.stoppedIndex));
+        var previousIndex = s.progress.stopIndex;
         s.progress.stopIndex = index;
         s.progress.stopped = true;
         s.progress.mapStartIndex = Math.min(index, Math.max(0, n - 6));
+        if (index !== previousIndex) {
+            routeLogState(s, 'progress-updated', {
+                previousStopIndex: previousIndex,
+                stopIndex: index,
+                mapStartIndex: s.progress.mapStartIndex,
+                stationName: stops[index] ? stops[index].name : ''
+            });
+        }
         if (index === n - 2) {
             s.observation.prevStopped = true;
             s.observation.prevDeparted = false;
@@ -1657,7 +1696,7 @@ function routeCommitNextRoute(s, now) {
         });
         return false;
     }
-    if (!routeValidateConnection(t, p.snapshot)) {
+    if (!routeValidateConnection(t, p.snapshot, p.source)) {
         routeLogOnce(s, 'commit-hold:' + t.id + ':connection-invalid', 'commit-hold', {
             reason: 'connection-invalid'
         });
@@ -2083,6 +2122,18 @@ function routeTryUncommittedHandoff(s, obs, now) {
     return true;
 }
 
+function routeDepartingHoldReason(s, obs, transition) {
+    if (!obs.rawThisRouteId || obs.rawThisRouteId !== s.active.routeId) return 'raw-route-mismatch';
+    if (typeof obs.reversed !== 'boolean') return 'reversed-unknown';
+    if (transition.targetReversed !== null && obs.reversed !== transition.targetReversed) return 'direction-not-settled';
+    if (!obs.thisStops || obs.thisStops.length < 2) return 'this-stops-missing';
+    if (!routeStopsPrefixMatches(s.active.stops, obs.thisStops)) return 'this-stops-mismatch';
+    if (transition.fromRouteId === s.active.routeId && !routeHasProgressBeyondTerminal(s.active, obs)) {
+        return 'same-route-progress-unconfirmed';
+    }
+    return 'unknown';
+}
+
 function routeHandleDeparting(s, obs, now) {
     var transition = s.transition;
     if (!transition) return;
@@ -2090,6 +2141,12 @@ function routeHandleDeparting(s, obs, now) {
         if (routeTryContradictionRecovery(s, obs, now)) return;
         if (routeCanReleaseTransition(s, obs, transition)) {
             routeFinishHandoff(s, s.active, obs, now, 'next-route-confirmed');
+        } else {
+            routeLogOnce(s, 'depart-hold:' + transition.id, 'depart-hold', {
+                reason: routeDepartingHoldReason(s, obs, transition),
+                activeStopsCount: s.active.stops ? s.active.stops.length : 0,
+                thisStopsCount: obs.thisStops ? obs.thisStops.length : 0
+            });
         }
         return;
     }
