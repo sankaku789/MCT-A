@@ -1,0 +1,2152 @@
+// Route observation, next-route cache and state transitions for MCT-A displays.
+// JCM 2.2 stop coordinates and order are treated as observations.  Distances are
+// only compared against the active route's own railProgress at a near-zero speed;
+// cached next-route distances are never compared with the previous route.
+// 80 m approach / 1.2 m stop tolerance and all debounce windows are initial
+// values inherited from the previous implementation; tune them from real JCM
+// logs without making behavior frame-rate dependent.
+var ROUTE_CONFIG = {
+    approachDistanceM: 80,
+    stopToleranceM: 1.2,
+    stopSpeedMs: 0.05,
+    departureSpeedMs: 0.5,
+    departureMoveM: 2.0,
+    departureHoldMs: 150,
+    outOfServiceHoldMs: 600,
+    changeHoldMs: 250,
+    contradictionHoldMs: 300,
+    approachAbortHoldMs: 1000
+};
+
+function routeText(value) {
+    return value == null ? '' : String(value);
+}
+
+function routeNormId(value) {
+    if (value == null) return '';
+    var text = String(value).trim();
+    if (!text || text === '0' || text === 'null' || text === 'undefined') return '';
+    return text;
+}
+
+function routeNormPlatform(value) {
+    return routeNormId(value);
+}
+
+function routeFiniteNumber(value) {
+    if (value === null || typeof value === 'undefined' || value === '' || typeof value === 'boolean') return null;
+    if (typeof value === 'number') return isFinite(value) ? value : null;
+    try {
+        var number = Number(value);
+        return isFinite(number) ? number : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function routeBoolean(value) {
+    if (typeof value === 'boolean') return value;
+    if (value === null || typeof value === 'undefined') return null;
+    try {
+        if (typeof value.booleanValue === 'function') return !!value.booleanValue();
+    } catch (e) {}
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return null;
+}
+
+function routeSameStation(a, b) {
+    if (a == null || b == null) return false;
+    var as = String(a), bs = String(b);
+    if (!as || !bs) return false;
+    if (as === bs) return true;
+    function parts(value) {
+        var base = String(value).split('||')[0];
+        var raw = base.split('|');
+        var out = [];
+        for (var i = 0; i < raw.length; i++) {
+            var text = String(raw[i]).replace(/^\s+|\s+$/g, '');
+            if (text) out.push(text);
+        }
+        return out;
+    }
+    var ap = parts(as), bp = parts(bs);
+    for (var i = 0; i < ap.length; i++) {
+        for (var j = 0; j < bp.length; j++) {
+            if (ap[i] === bp[j]) return true;
+        }
+    }
+    return false;
+}
+
+function routeErrorType(error) {
+    if (!error) return 'Error';
+    try {
+        if (error.javaClass) return String(error.javaClass);
+        if (error.name) return String(error.name);
+    } catch (ignored) {}
+    return String(error).split(':')[0] || 'Error';
+}
+
+function routeSafeCall(obj, name, args) {
+    if (!obj || typeof obj[name] !== 'function') {
+        return { ok: false, missing: true, value: null, error: null };
+    }
+    try {
+        return { ok: true, missing: false, value: obj[name].apply(obj, args || []), error: null };
+    } catch (e) {
+        return { ok: false, missing: false, value: null, error: routeErrorType(e) + ':' + routeText(e && e.message ? e.message : e) };
+    }
+}
+
+function routeProp(obj, name) {
+    if (!obj) return { ok: false, value: null };
+    try {
+        var value = obj[name];
+        if (typeof value === 'function') {
+            try { value = value.call(obj); } catch (ignored) { return { ok: false, value: null }; }
+        }
+        return { ok: value !== undefined && value !== null, value: value };
+    } catch (e) {
+        return { ok: false, value: null };
+    }
+}
+
+function routeDebugEnabled() {
+    return typeof CONFIG !== 'undefined' && CONFIG && CONFIG.debugRoute;
+}
+
+function routeFormatValue(value) {
+    if (value === null) return 'null';
+    if (typeof value === 'undefined') return 'undefined';
+    if (typeof value === 'object') {
+        try { return JSON.stringify(value); } catch (e) { return String(value); }
+    }
+    return String(value);
+}
+
+function routeLog(s, event, fields) {
+    if (!routeDebugEnabled()) return;
+    var text = '[mct_route] ' + event;
+    if (fields) {
+        for (var key in fields) {
+            if (Object.prototype.hasOwnProperty.call(fields, key)) {
+                text += ' ' + key + '=' + routeFormatValue(fields[key]);
+            }
+        }
+    }
+    if (typeof console !== 'undefined' && console && typeof console.log === 'function') {
+        console.log(text);
+    } else if (typeof print === 'function') {
+        print(text);
+    }
+}
+
+function routeLogState(s, event, extra) {
+    if (!routeDebugEnabled()) return;
+    var t = s.transition;
+    var p = s.pending;
+    var obs = s.observation;
+    var reliable = obs.lastReliable || {};
+    var fields = {
+        transitionId: t ? t.id : 0,
+        phase: s.phase,
+        activeRouteId: s.active ? s.active.routeId : '',
+        rawThisRouteId: reliable.routeId || '',
+        rawNextRouteId: reliable.nextRouteId || '',
+        pendingRouteId: p && p.snapshot ? p.snapshot.routeId : '',
+        cacheStatus: p ? p.status : '',
+        cacheSource: p ? p.source || '' : '',
+        stationCount: p && p.snapshot && p.snapshot.stops ? p.snapshot.stops.length : 0,
+        terminalPlatformId: t && t.terminal ? t.terminal.platformId : '',
+        terminalStation: t && t.terminal ? t.terminal.stationName : '',
+        terminalStopIndex: t && t.terminal ? t.terminal.stopIndex : null,
+        terminalDistance: t && t.terminal ? t.terminal.distance : null,
+        railProgress: typeof reliable.railProgress === 'number' ? reliable.railProgress : null,
+        speed: typeof reliable.speed === 'number' ? reliable.speed : null,
+        dwell: typeof reliable.dwell === 'number' ? reliable.dwell : null,
+        doorValue: typeof reliable.doorValue === 'number' ? reliable.doorValue : null,
+        doorOpening: typeof reliable.doorOpening === 'boolean' ? reliable.doorOpening : null,
+        turnback: t ? t.turnback : null,
+        baseReversed: t ? t.baseReversed : null,
+        targetReversed: t ? t.targetReversed : null,
+        actualReversed: typeof reliable.reversed === 'boolean' ? reliable.reversed : obs.knownReversed
+    };
+    if (extra) {
+        for (var key in extra) {
+            if (Object.prototype.hasOwnProperty.call(extra, key)) fields[key] = extra[key];
+        }
+    }
+    routeLog(s, event, fields);
+}
+
+function routeLogOnce(s, key, event, extra) {
+    if (!routeDebugEnabled()) return;
+    if (!s.observation.logKeys) s.observation.logKeys = {};
+    if (s.observation.logKeys[key]) return;
+    s.observation.logKeys[key] = true;
+    routeLogState(s, event, extra);
+}
+
+function routeLogApiErrors(s, obs) {
+    if (!routeDebugEnabled()) return;
+    var parts = [];
+    for (var i = 0; i < obs.errors.length; i++) {
+        parts.push(obs.errors[i].api + ':' + routeErrorType({ name: obs.errors[i].type }));
+    }
+    var key = parts.join('|');
+    if (key !== s.observation.lastErrorKey) {
+        s.observation.lastErrorKey = key;
+        if (key) routeLogState(s, 'api-errors', { errors: key });
+    }
+}
+
+function routeCreate() {
+    return {
+        phase: 'OUT_OF_SERVICE',
+        sequence: 0,
+        active: null,
+        pending: null,
+        transition: null,
+        progress: {
+            stopIndex: 0,
+            mapStartIndex: 0,
+            stopped: false
+        },
+        observation: {
+            lastReliable: null,
+            lastUpdateAt: 0,
+            knownReversed: null,
+            prevStopped: false,
+            prevDeparted: false,
+            outSince: null,
+            departureSince: null,
+            approachAbortSince: null,
+            changeCandidate: null,
+            changeCandidateSince: null,
+            contradictionId: null,
+            contradictionSince: null,
+            uncommittedRouteId: null,
+            uncommittedSince: null,
+            lastPosition: null,
+            sawPriorStop: false,
+            sawMotion: false,
+            lastErrorKey: '',
+            logKeys: {},
+            loggedReadyId: 0,
+            loggedPartialId: 0
+        }
+    };
+}
+
+function routeReadStop(rawStop, depth) {
+    if (!rawStop) return null;
+    var nameProp = routeProp(rawStop, 'name');
+    var name = nameProp.ok ? routeText(nameProp.value) : '';
+
+    var platform = routeProp(rawStop, 'platform');
+    var platformId = '';
+    if (platform.ok && platform.value) {
+        var platformCall = routeSafeCall(platform.value, 'getId');
+        if (platformCall.ok) platformId = routeNormPlatform(platformCall.value);
+    }
+
+    var route = routeProp(rawStop, 'route');
+    var routeId = '';
+    var routeName = null;
+    var routeColor = null;
+    var routeNumber = null;
+    if (route.ok && route.value) {
+        var idCall = routeSafeCall(route.value, 'getId');
+        if (idCall.ok) routeId = routeNormId(idCall.value);
+        var nameCall = routeSafeCall(route.value, 'getName');
+        if (nameCall.ok && nameCall.value != null) routeName = routeText(nameCall.value);
+        var colorCall = routeSafeCall(route.value, 'getColor');
+        if (colorCall.ok) routeColor = routeFiniteNumber(colorCall.value);
+        // Route numbers are normally supplied by this/next getters.  Read an
+        // optional stop.route number only when that API actually exists.
+        var numberCall = routeSafeCall(route.value, 'getNumber');
+        if (!numberCall.ok) numberCall = routeSafeCall(route.value, 'getRouteNumber');
+        if (numberCall.ok && numberCall.value != null) routeNumber = routeText(numberCall.value);
+    }
+
+    var distanceProp = routeProp(rawStop, 'distance');
+    var distance = null;
+    if (distanceProp.ok) {
+        var d = routeFiniteNumber(distanceProp.value);
+        if (d !== null && d >= 0) distance = d;
+    }
+
+    var destinationProp = routeProp(rawStop, 'destinationName');
+    var destinationName = destinationProp.ok ? routeText(destinationProp.value) : '';
+
+    var turnbackProp = routeProp(rawStop, 'turnbackPlatform');
+    var turnbackKnown = false;
+    var turnback = false;
+    if (turnbackProp.ok) {
+        var turnbackValue = routeBoolean(turnbackProp.value);
+        if (turnbackValue !== null) {
+            turnbackKnown = true;
+            turnback = turnbackValue;
+        }
+    }
+
+    var roundUpStop = null;
+    if (!depth || depth < 1) {
+        var roundProp = routeProp(rawStop, 'roundUpRoute');
+        if (roundProp.ok && roundProp.value && roundProp.value !== rawStop) {
+            roundUpStop = routeReadStop(roundProp.value, (depth || 0) + 1);
+        }
+    }
+
+    return {
+        name: name,
+        platformId: platformId,
+        routeId: routeId,
+        distance: distance,
+        destinationName: destinationName,
+        turnbackPlatform: turnback,
+        turnbackKnown: turnbackKnown,
+        routeNumber: routeNumber,
+        routeName: routeName,
+        routeColor: routeColor,
+        roundUpStop: roundUpStop
+    };
+}
+
+// Convert JCM Java lists or JS arrays into independent JS stop snapshots in one
+// frame.  No Java list, stop, route or platform reference is retained.
+function snapshotStops(list) {
+    if (list == null) return null;
+    try {
+        var count = 0;
+        var isJsArray = Object.prototype.toString.call(list) === '[object Array]';
+        if (!isJsArray && typeof list.size === 'function' && typeof list.get === 'function') {
+            count = Number(list.size());
+        } else if (typeof list.length === 'number') {
+            count = Number(list.length);
+        } else {
+            return null;
+        }
+        if (!isFinite(count) || count < 0 || count > 100000) return null;
+        var result = [];
+        for (var i = 0; i < count; i++) {
+            var raw = typeof list.get === 'function' ? list.get(i) : list[i];
+            result.push(routeReadStop(raw, 0));
+        }
+        return result;
+    } catch (e) {
+        return null;
+    }
+}
+
+function routeCloneStop(stop, routeId, synthesized) {
+    if (!stop) return null;
+    var copy = {
+        name: routeText(stop.name),
+        platformId: routeNormPlatform(stop.platformId),
+        routeId: routeNormId(routeId),
+        // A synthesized shared boundary stop has no trustworthy distance in
+        // the next route's coordinate system, so never reuse the old distance.
+        distance: synthesized ? null : routeFiniteNumber(stop.distance),
+        destinationName: synthesized ? '' : routeText(stop.destinationName),
+        turnbackPlatform: synthesized ? false : !!stop.turnbackPlatform,
+        turnbackKnown: synthesized ? false : !!stop.turnbackKnown,
+        routeNumber: synthesized ? null : (stop.routeNumber == null ? null : routeText(stop.routeNumber)),
+        routeName: synthesized ? null : (stop.routeName == null ? null : routeText(stop.routeName)),
+        routeColor: synthesized ? null : routeFiniteNumber(stop.routeColor),
+        roundUpStop: null
+    };
+    if (copy.distance !== null && copy.distance < 0) copy.distance = null;
+    return copy;
+}
+
+function routeCloneStops(stops, routeId) {
+    var out = [];
+    if (!stops) return out;
+    for (var i = 0; i < stops.length; i++) {
+        out.push(routeCloneStop(stops[i], stops[i] && stops[i].routeId ? stops[i].routeId : routeId, false));
+    }
+    return out;
+}
+
+function routeApplyMeta(meta, conflicts, key, value) {
+    if (value === null || typeof value === 'undefined') return;
+    if (key === 'destination' && typeof value === 'string' && value.length === 0) return;
+    if (conflicts[key]) return;
+    if (meta[key] === null || typeof meta[key] === 'undefined') {
+        meta[key] = value;
+        return;
+    }
+    if (meta[key] !== value) {
+        conflicts[key] = true;
+        meta[key] = null;
+    }
+}
+
+function routeMetaFromStopList(stops, routeId) {
+    var meta = { routeNumber: null, routeName: null, destination: null, color: null };
+    var conflicts = {};
+    var lastDestination = '';
+    if (!stops) return { meta: meta, conflicts: conflicts };
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop) continue;
+        if (stop.routeId && stop.routeId !== routeId) continue;
+        if (stop.routeNumber != null) routeApplyMeta(meta, conflicts, 'routeNumber', routeText(stop.routeNumber));
+        if (stop.routeName != null) routeApplyMeta(meta, conflicts, 'routeName', routeText(stop.routeName));
+        if (stop.routeColor !== null && typeof stop.routeColor === 'number') routeApplyMeta(meta, conflicts, 'color', stop.routeColor);
+        if (stop.destinationName) lastDestination = routeText(stop.destinationName);
+    }
+    if (lastDestination) routeApplyMeta(meta, conflicts, 'destination', lastDestination);
+    return { meta: meta, conflicts: conflicts };
+}
+
+function routePairMeta(pair) {
+    var meta = { routeNumber: null, routeName: null, destination: null, color: null };
+    var conflicts = {};
+    if (!pair) return { meta: meta, conflicts: conflicts };
+    if (pair.routeNumber && pair.routeNumber.ok && pair.routeNumber.value != null) {
+        routeApplyMeta(meta, conflicts, 'routeNumber', routeText(pair.routeNumber.value));
+    }
+    if (pair.routeName && pair.routeName.ok && pair.routeName.value != null) {
+        routeApplyMeta(meta, conflicts, 'routeName', routeText(pair.routeName.value));
+    }
+    if (pair.destination && pair.destination.ok && pair.destination.value != null) {
+        var dest = routeText(pair.destination.value);
+        if (dest) routeApplyMeta(meta, conflicts, 'destination', dest);
+    }
+    if (pair.color && pair.color.ok) {
+        var color = routeFiniteNumber(pair.color.value);
+        if (color !== null) routeApplyMeta(meta, conflicts, 'color', color);
+    }
+    return { meta: meta, conflicts: conflicts };
+}
+
+function routeMetaFor(obs, routeId, stops, source) {
+    var meta = { routeNumber: null, routeName: null, destination: null, color: null };
+    var conflicts = {};
+    if (obs) {
+        if (obs.rawThisRouteId && obs.rawThisRouteId === routeId) {
+            var thisMeta = routePairMeta(obs.thisMeta);
+            if (thisMeta.meta.routeNumber !== null) routeApplyMeta(meta, conflicts, 'routeNumber', thisMeta.meta.routeNumber);
+            if (thisMeta.meta.routeName !== null) routeApplyMeta(meta, conflicts, 'routeName', thisMeta.meta.routeName);
+            if (thisMeta.meta.destination !== null) routeApplyMeta(meta, conflicts, 'destination', thisMeta.meta.destination);
+            if (thisMeta.meta.color !== null) routeApplyMeta(meta, conflicts, 'color', thisMeta.meta.color);
+        }
+        if (obs.rawNextRouteId && obs.rawNextRouteId === routeId) {
+            var nextMeta = routePairMeta(obs.nextMeta);
+            if (nextMeta.meta.routeNumber !== null) routeApplyMeta(meta, conflicts, 'routeNumber', nextMeta.meta.routeNumber);
+            if (nextMeta.meta.routeName !== null) routeApplyMeta(meta, conflicts, 'routeName', nextMeta.meta.routeName);
+            if (nextMeta.meta.destination !== null) routeApplyMeta(meta, conflicts, 'destination', nextMeta.meta.destination);
+            if (nextMeta.meta.color !== null) routeApplyMeta(meta, conflicts, 'color', nextMeta.meta.color);
+        }
+    }
+    if (stops) {
+        var stopMeta = routeMetaFromStopList(stops, routeId);
+        if (source === 'ALL') {
+            if (stopMeta.meta.routeNumber !== null) routeApplyMeta(meta, conflicts, 'routeNumber', stopMeta.meta.routeNumber);
+            if (stopMeta.meta.routeName !== null) routeApplyMeta(meta, conflicts, 'routeName', stopMeta.meta.routeName);
+            if (stopMeta.meta.destination !== null) routeApplyMeta(meta, conflicts, 'destination', stopMeta.meta.destination);
+            if (stopMeta.meta.color !== null) routeApplyMeta(meta, conflicts, 'color', stopMeta.meta.color);
+        } else if (stopMeta.meta.destination !== null) {
+            // A matching stop's destinationName may safely fill a missing destination.
+            routeApplyMeta(meta, conflicts, 'destination', stopMeta.meta.destination);
+        }
+    }
+    return { meta: meta, conflicts: conflicts };
+}
+
+function routeMetadataReady(snapshot) {
+    return !!snapshot &&
+        typeof snapshot.routeNumber === 'string' &&
+        typeof snapshot.destination === 'string' && snapshot.destination.length > 0 &&
+        typeof snapshot.color === 'number' && isFinite(snapshot.color);
+}
+
+function routeMakeSnapshot(routeId, stops, meta) {
+    return {
+        routeId: routeNormId(routeId),
+        routeNumber: meta && meta.routeNumber !== null && typeof meta.routeNumber !== 'undefined' ? meta.routeNumber : null,
+        routeName: meta && meta.routeName !== null && typeof meta.routeName !== 'undefined' ? meta.routeName : null,
+        destination: meta && meta.destination !== null && typeof meta.destination !== 'undefined' ? meta.destination : null,
+        color: meta && meta.color !== null && typeof meta.color !== 'undefined' ? meta.color : null,
+        stops: stops ? stops.slice() : []
+    };
+}
+
+function routeReadMetaPair(data, prefix) {
+    var result = {};
+    var fields = {
+        routeNumber: prefix + 'RouteNumber',
+        destination: prefix + 'RouteDestination',
+        routeName: prefix + 'RouteName',
+        color: prefix + 'RouteColor'
+    };
+    for (var key in fields) {
+        if (Object.prototype.hasOwnProperty.call(fields, key)) {
+            result[key] = routeSafeCall(data, 'get' + fields[key].charAt(0).toUpperCase() + fields[key].slice(1));
+        }
+    }
+    return result;
+}
+
+function routeReadList(vehicle, methodName, obs) {
+    var call = routeSafeCall(vehicle, methodName);
+    if (!call.ok) {
+        if (!call.missing && call.error) obs.errors.push({ api: methodName, type: call.error });
+        return { ok: false, stops: null };
+    }
+    if (call.value == null) return { ok: true, stops: [] };
+    var snap = snapshotStops(call.value);
+    if (snap === null) {
+        obs.errors.push({ api: methodName, type: 'InvalidList' });
+        return { ok: false, stops: null };
+    }
+    return { ok: true, stops: snap };
+}
+
+function routeReadVehicleData(vehicle) {
+    var obs = {
+        now: Date.now(),
+        errors: [],
+        onRoute: null,
+        rawThisRouteId: '',
+        rawNextRouteId: '',
+        thisPlatformId: '',
+        nextPlatformId: '',
+        thisStationName: '',
+        nextStationName: '',
+        thisRouteIdKnown: false,
+        nextRouteIdKnown: false,
+        thisPlatformKnown: false,
+        nextPlatformKnown: false,
+        thisStationKnown: false,
+        nextStationKnown: false,
+        speed: null,
+        railProgress: null,
+        doorValue: null,
+        doorOpening: null,
+        dwell: null,
+        reversed: null,
+        departureNumber: '',
+        thisMeta: null,
+        nextMeta: null,
+        thisStops: null,
+        nextStops: null,
+        allStops: null,
+        thisStopsOk: false,
+        nextStopsOk: false,
+        allStopsOk: false
+    };
+    if (!vehicle) return obs;
+
+    var onRouteCall = routeSafeCall(vehicle, 'isOnRoute');
+    if (!onRouteCall.ok && !onRouteCall.missing && onRouteCall.error) obs.errors.push({ api: 'isOnRoute', type: onRouteCall.error });
+    if (onRouteCall.ok) {
+        var onRouteValue = routeBoolean(onRouteCall.value);
+        if (onRouteValue !== null) obs.onRoute = onRouteValue;
+    }
+
+    var speedCall = routeSafeCall(vehicle, 'getSpeedMs');
+    if (!speedCall.ok && !speedCall.missing && speedCall.error) obs.errors.push({ api: 'getSpeedMs', type: speedCall.error });
+    if (speedCall.ok) {
+        var speed = routeFiniteNumber(speedCall.value);
+        if (speed !== null && speed >= 0) obs.speed = speed;
+    }
+
+    var railCall = routeSafeCall(vehicle, 'getRailProgress');
+    if (!railCall.ok && !railCall.missing && railCall.error) obs.errors.push({ api: 'getRailProgress', type: railCall.error });
+    if (railCall.ok) {
+        var rail = routeFiniteNumber(railCall.value);
+        if (rail !== null && rail >= 0) obs.railProgress = rail;
+    }
+
+    var doorCall = routeSafeCall(vehicle, 'getDoorValue');
+    if (!doorCall.ok && !doorCall.missing && doorCall.error) obs.errors.push({ api: 'getDoorValue', type: doorCall.error });
+    if (doorCall.ok) {
+        var door = routeFiniteNumber(doorCall.value);
+        if (door !== null && door >= 0) obs.doorValue = door;
+    }
+
+    var openingCall = routeSafeCall(vehicle, 'isDoorOpening');
+    if (!openingCall.ok && !openingCall.missing && openingCall.error) obs.errors.push({ api: 'isDoorOpening', type: openingCall.error });
+    if (openingCall.ok) {
+        var doorOpeningValue = routeBoolean(openingCall.value);
+        if (doorOpeningValue !== null) obs.doorOpening = doorOpeningValue;
+    }
+
+    var reversedCall = routeSafeCall(vehicle, 'isReversed');
+    if (!reversedCall.ok && !reversedCall.missing && reversedCall.error) obs.errors.push({ api: 'isReversed', type: reversedCall.error });
+    if (reversedCall.ok) {
+        var reversedValue = routeBoolean(reversedCall.value);
+        if (reversedValue !== null) obs.reversed = reversedValue;
+    }
+
+    var depCall = routeSafeCall(vehicle, 'getDepartureIndex');
+    if (!depCall.ok && !depCall.missing && depCall.error) obs.errors.push({ api: 'getDepartureIndex', type: depCall.error });
+    if (depCall.ok) {
+        var dep = Number(depCall.value);
+        if (isFinite(dep) && dep >= 0) obs.departureNumber = String(dep + 1);
+    }
+
+    var mtrCall = routeSafeCall(vehicle, 'getMtrVehicle');
+    if (!mtrCall.ok && !mtrCall.missing && mtrCall.error) obs.errors.push({ api: 'getMtrVehicle', type: mtrCall.error });
+    var mtr = mtrCall.ok ? mtrCall.value : null;
+    var data = mtr ? routeProp(mtr, 'vehicleExtraData') : null;
+    var extra = data && data.ok ? data.value : null;
+
+    if (extra) {
+        var idCall = routeSafeCall(extra, 'getThisRouteId');
+        if (!idCall.ok && !idCall.missing && idCall.error) obs.errors.push({ api: 'getThisRouteId', type: idCall.error });
+        if (idCall.ok && idCall.value != null) {
+            obs.rawThisRouteId = routeNormId(idCall.value);
+            obs.thisRouteIdKnown = true;
+        }
+
+        var nextIdCall = routeSafeCall(extra, 'getNextRouteId');
+        if (!nextIdCall.ok && !nextIdCall.missing && nextIdCall.error) obs.errors.push({ api: 'getNextRouteId', type: nextIdCall.error });
+        if (nextIdCall.ok && nextIdCall.value != null) {
+            obs.rawNextRouteId = routeNormId(nextIdCall.value);
+            obs.nextRouteIdKnown = true;
+        }
+
+        var thisPlatform = routeSafeCall(extra, 'getThisPlatformId');
+        if (!thisPlatform.ok && !thisPlatform.missing && thisPlatform.error) obs.errors.push({ api: 'getThisPlatformId', type: thisPlatform.error });
+        if (thisPlatform.ok && thisPlatform.value != null) {
+            obs.thisPlatformId = routeNormPlatform(thisPlatform.value);
+            obs.thisPlatformKnown = true;
+        }
+
+        var nextPlatform = routeSafeCall(extra, 'getNextPlatformId');
+        if (!nextPlatform.ok && !nextPlatform.missing && nextPlatform.error) obs.errors.push({ api: 'getNextPlatformId', type: nextPlatform.error });
+        if (nextPlatform.ok && nextPlatform.value != null) {
+            obs.nextPlatformId = routeNormPlatform(nextPlatform.value);
+            obs.nextPlatformKnown = true;
+        }
+
+        var thisStation = routeSafeCall(extra, 'getThisStationName');
+        if (!thisStation.ok && !thisStation.missing && thisStation.error) obs.errors.push({ api: 'getThisStationName', type: thisStation.error });
+        if (thisStation.ok && thisStation.value != null) {
+            obs.thisStationName = routeText(thisStation.value);
+            obs.thisStationKnown = true;
+        }
+
+        var nextStation = routeSafeCall(extra, 'getNextStationName');
+        if (!nextStation.ok && !nextStation.missing && nextStation.error) obs.errors.push({ api: 'getNextStationName', type: nextStation.error });
+        if (nextStation.ok && nextStation.value != null) {
+            obs.nextStationName = routeText(nextStation.value);
+            obs.nextStationKnown = true;
+        }
+
+        var dwellCall = routeSafeCall(extra, 'getElapsedDwellTime');
+        if (!dwellCall.ok && !dwellCall.missing && dwellCall.error) obs.errors.push({ api: 'getElapsedDwellTime', type: dwellCall.error });
+        if (dwellCall.ok) {
+            var dwell = routeFiniteNumber(dwellCall.value);
+            if (dwell !== null && dwell >= 0) obs.dwell = dwell;
+        }
+
+        obs.thisMeta = routeReadMetaPair(extra, 'this');
+        obs.nextMeta = routeReadMetaPair(extra, 'next');
+        for (var metaKey in obs.thisMeta) {
+            if (Object.prototype.hasOwnProperty.call(obs.thisMeta, metaKey) && !obs.thisMeta[metaKey].ok &&
+                !obs.thisMeta[metaKey].missing && obs.thisMeta[metaKey].error) {
+                obs.errors.push({ api: 'thisMeta.' + metaKey, type: obs.thisMeta[metaKey].error });
+            }
+        }
+        for (var metaKey2 in obs.nextMeta) {
+            if (Object.prototype.hasOwnProperty.call(obs.nextMeta, metaKey2) && !obs.nextMeta[metaKey2].ok &&
+                !obs.nextMeta[metaKey2].missing && obs.nextMeta[metaKey2].error) {
+                obs.errors.push({ api: 'nextMeta.' + metaKey2, type: obs.nextMeta[metaKey2].error });
+            }
+        }
+    }
+
+    var thisList = routeReadList(vehicle, 'getThisRouteStops', obs);
+    obs.thisStopsOk = thisList.ok;
+    obs.thisStops = thisList.stops;
+    var nextList = routeReadList(vehicle, 'getNextRouteStops', obs);
+    obs.nextStopsOk = nextList.ok;
+    obs.nextStops = nextList.stops;
+    var allList = routeReadList(vehicle, 'getStops', obs);
+    obs.allStopsOk = allList.ok;
+    obs.allStops = allList.stops;
+    return obs;
+}
+
+function routeUpdateObservation(s, obs) {
+    var fields = {
+        routeId: obs.rawThisRouteId,
+        nextRouteId: obs.rawNextRouteId,
+        platformId: obs.thisPlatformId,
+        nextPlatformId: obs.nextPlatformId,
+        stationName: obs.thisStationName,
+        nextStationName: obs.nextStationName,
+        speed: obs.speed,
+        railProgress: obs.railProgress,
+        dwell: obs.dwell,
+        doorValue: obs.doorValue,
+        doorOpening: obs.doorOpening,
+        reversed: obs.reversed
+    };
+    var reliable = obs.onRoute !== null || obs.rawThisRouteId || obs.thisPlatformId || obs.thisStationName ||
+        obs.speed !== null || obs.railProgress !== null || obs.reversed !== null;
+    if (reliable) {
+        s.observation.lastReliable = fields;
+        s.observation.lastUpdateAt = obs.now;
+    }
+    if (typeof obs.reversed === 'boolean') s.observation.knownReversed = obs.reversed;
+}
+
+function routeStopMatchesTerminal(stop, terminal) {
+    if (!stop || !terminal) return false;
+    if (!routeSameStation(stop.name, terminal.stationName)) return false;
+    if (terminal.platformId) {
+        return !!stop.platformId && stop.platformId === terminal.platformId;
+    }
+    return true;
+}
+
+function routeStopsCompatible(a, b) {
+    if (!a || !b) return false;
+    var count = Math.min(a.length, b.length);
+    for (var i = 0; i < count; i++) {
+        var sa = a[i], sb = b[i];
+        if (!sa || !sb) return false;
+        if (sa.routeId && sb.routeId && sa.routeId !== sb.routeId) return false;
+        if (sa.platformId && sb.platformId && sa.platformId !== sb.platformId) return false;
+        if (!routeSameStation(sa.name, sb.name)) return false;
+    }
+    return true;
+}
+
+function routeValidateConnection(transition, snapshot) {
+    if (!transition || !snapshot) return false;
+    if (!snapshot.routeId) return false;
+    if (transition.expectedNextRouteId && transition.expectedNextRouteId !== snapshot.routeId) return false;
+    var stops = snapshot.stops;
+    if (!stops || stops.length < 2) return false;
+    var terminal = transition.terminal;
+    var first = stops[0];
+    if (!first || !first.name) return false;
+    if (!routeSameStation(first.name, terminal.stationName)) return false;
+    if (terminal.platformId) {
+        if (!first.platformId || first.platformId !== terminal.platformId) return false;
+    }
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop || !stop.name || !stop.platformId) return false;
+        if (stop.routeId !== snapshot.routeId) return false;
+    }
+    if (!routeMetadataReady(snapshot)) return false;
+    if (!routeSameStation(stops[stops.length - 1].name, snapshot.destination)) return false;
+    return true;
+}
+
+function routeCandidateMatchesTerminal(snapshot, transition) {
+    if (!snapshot || !snapshot.stops || !snapshot.stops.length || !transition) return false;
+    var first = snapshot.stops[0];
+    var terminal = transition.terminal;
+    if (!first || !first.name) return false;
+    if (!routeSameStation(first.name, terminal.stationName)) return false;
+    if (first.routeId && first.routeId !== snapshot.routeId) return false;
+    if (terminal.platformId && first.platformId && first.platformId !== terminal.platformId) return false;
+    return true;
+}
+
+function routeCandidateFromNext(obs, transition) {
+    if (!obs.nextStops || !obs.nextStops.length) return null;
+    var stops = obs.nextStops;
+    var target = '';
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop) continue;
+        if (stop.routeId) {
+            if (!target) target = stop.routeId;
+            else if (target !== stop.routeId) return null;
+        }
+    }
+    if (!target && obs.rawNextRouteId) target = obs.rawNextRouteId;
+    if (!target) return null;
+    if (obs.rawNextRouteId && obs.rawNextRouteId !== target) return null;
+    var meta = routeMetaFor(obs, target, stops, 'NEXT');
+    var snapshot = routeMakeSnapshot(target, routeCloneStops(stops, target), meta.meta);
+    if (!routeCandidateMatchesTerminal(snapshot, transition)) return null;
+    return {
+        snapshot: snapshot,
+        source: 'NEXT',
+        truncated: false,
+        sameRouteId: target === transition.fromRouteId
+    };
+}
+
+function routeCandidateFromThis(obs, transition) {
+    if (!obs.rawThisRouteId || obs.rawThisRouteId === transition.fromRouteId) return null;
+    if (!obs.thisStops || !obs.thisStops.length) return null;
+    var target = obs.rawThisRouteId;
+    var stops = obs.thisStops;
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop) return null;
+        if (stop.routeId && stop.routeId !== target) return null;
+    }
+    if (transition.expectedNextRouteId && transition.expectedNextRouteId !== target) {
+        // A confirmed connection change is handled with debounce by the caller.
+    }
+    var meta = routeMetaFor(obs, target, stops, 'THIS');
+    var snapshot = routeMakeSnapshot(target, routeCloneStops(stops, target), meta.meta);
+    if (!routeCandidateMatchesTerminal(snapshot, transition)) return null;
+    return {
+        snapshot: snapshot,
+        source: 'THIS',
+        truncated: false,
+        sameRouteId: false
+    };
+}
+
+function routeAnalyzeAllBoundary(all, index, terminal, fromRouteId) {
+    var stop = all[index];
+    if (!stop) return null;
+    var roundUp = stop.roundUpStop;
+    var nextStop = index + 1 < all.length ? all[index + 1] : null;
+    var nextId = '';
+    var includeRound = false;
+    var nextStopChangesRoute = !!(nextStop && nextStop.routeId && nextStop.name &&
+        nextStop.routeId !== fromRouteId);
+    if (roundUp && roundUp.name && roundUp.routeId) {
+        // roundUpRoute belongs to the default current route on some JCM data;
+        // prefer a clear route change immediately after the terminal stop.
+        if (!(roundUp.routeId === fromRouteId && nextStopChangesRoute)) {
+            nextId = roundUp.routeId;
+            includeRound = true;
+        }
+    }
+    if (!nextId && nextStopChangesRoute) {
+        nextId = nextStop.routeId;
+    }
+    if (!nextId) return null;
+
+    var collected = [];
+    if (includeRound) {
+        collected.push(routeCloneStop(roundUp, nextId, false));
+    }
+    var truncated = false;
+    var startIndex = index + 1;
+    var skippedBoundaryDuplicate = false;
+    for (var j = startIndex; j < all.length; j++) {
+        var candidateStop = all[j];
+        if (!candidateStop) {
+            truncated = true;
+            break;
+        }
+        if (!candidateStop.routeId) {
+            truncated = true;
+            break;
+        }
+        if (candidateStop.routeId !== nextId) break;
+        if (!candidateStop.name) {
+            truncated = true;
+            break;
+        }
+        if (!includeRound && collected.length === 0 &&
+            !routeSameStation(candidateStop.name, terminal.stationName)) {
+            // The connection stop is omitted by this shared boundary.  Add it
+            // only because the route ID changes directly at the saved terminal.
+            if (!stop.name || !stop.platformId) return null;
+            collected.push(routeCloneStop(stop, nextId, true));
+        }
+        if (includeRound && collected.length === 1 && !skippedBoundaryDuplicate) {
+            var first = collected[0];
+            if (routeSameStation(first.name, candidateStop.name) &&
+                first.platformId && candidateStop.platformId &&
+                first.platformId === candidateStop.platformId) {
+                skippedBoundaryDuplicate = true;
+                continue;
+            }
+        }
+        collected.push(routeCloneStop(candidateStop, nextId, false));
+    }
+    if (!collected.length) return null;
+    return {
+        nextId: nextId,
+        stops: collected,
+        truncated: truncated,
+        sameRouteId: nextId === fromRouteId,
+        explicitBoundary: includeRound || nextId !== fromRouteId
+    };
+}
+
+function routeCandidateFromAll(s, obs, transition) {
+    if (!obs.allStops || !obs.allStops.length || !s.active) return null;
+    var all = obs.allStops;
+    var activeStops = s.active.stops || [];
+    var fromRouteId = transition.fromRouteId;
+    var terminal = transition.terminal;
+    var candidates = [];
+
+    for (var i = 0; i < all.length; i++) {
+        var stop = all[i];
+        if (!stop || !stop.routeId || stop.routeId !== fromRouteId) continue;
+        if (!routeStopMatchesTerminal(stop, terminal)) continue;
+
+        var score = 0;
+        var activeIndex = activeStops.length - 1;
+        var allIndex = i;
+        while (activeIndex >= 0 && allIndex >= 0) {
+            var as = activeStops[activeIndex];
+            var bs = all[allIndex];
+            if (!as || !bs) break;
+            if (as.routeId && bs.routeId && as.routeId !== bs.routeId) break;
+            if (as.platformId && bs.platformId && as.platformId !== bs.platformId) break;
+            if (!routeSameStation(as.name, bs.name)) break;
+            score++;
+            activeIndex--;
+            allIndex--;
+        }
+        if (score < 1) continue;
+
+        var boundary = routeAnalyzeAllBoundary(all, i, terminal, fromRouteId);
+        if (!boundary) continue;
+        candidates.push({ index: i, score: score, boundary: boundary });
+    }
+
+    if (!candidates.length) return null;
+    var best = candidates[0];
+    var tied = false;
+    for (var c = 1; c < candidates.length; c++) {
+        if (candidates[c].score > best.score) {
+            best = candidates[c];
+            tied = false;
+        } else if (candidates[c].score === best.score) {
+            tied = true;
+            routeLogOnce(s, 'ambiguous-all:' + transition.id + ':' + best.score + ':' + candidates.length,
+                'ambiguous-all-boundary', {
+                    transitionId: transition.id,
+                    score: best.score,
+                    candidates: candidates.length
+                });
+        }
+    }
+    if (tied) return null;
+
+    var nextId = best.boundary.nextId;
+    var meta = routeMetaFor(obs, nextId, best.boundary.stops, 'ALL');
+    var snapshot = routeMakeSnapshot(nextId, best.boundary.stops, meta.meta);
+    if (!routeCandidateMatchesTerminal(snapshot, transition)) return null;
+    return {
+        snapshot: snapshot,
+        source: 'ALL',
+        truncated: best.boundary.truncated,
+        sameRouteId: nextId === fromRouteId
+    };
+}
+
+function routeChooseCandidate(s, transition, candidates) {
+    var valid = [];
+    for (var i = 0; i < candidates.length; i++) {
+        var candidate = candidates[i];
+        if (!candidate || !candidate.snapshot || !candidate.snapshot.routeId) continue;
+        if (!routeCandidateMatchesTerminal(candidate.snapshot, transition)) continue;
+        valid.push(candidate);
+    }
+    if (!valid.length) return null;
+
+    var routeId = valid[0].snapshot.routeId;
+    for (var r = 1; r < valid.length; r++) {
+        if (valid[r].snapshot.routeId !== routeId) {
+            routeLogOnce(s, 'contradictory-candidates:' + transition.id + ':' + routeId + ':' +
+                valid[r].snapshot.routeId, 'contradictory-candidates', {
+                    transitionId: transition.id,
+                    routeA: routeId,
+                    routeB: valid[r].snapshot.routeId
+                });
+            return { conflict: true, candidate: null };
+        }
+    }
+
+    var priority = { NEXT: 3, THIS: 2, ALL: 1 };
+    var primary = valid[0];
+    for (var p = 1; p < valid.length; p++) {
+        var other = valid[p];
+        if (!routeStopsCompatible(primary.snapshot.stops, other.snapshot.stops)) {
+            routeLogOnce(s, 'contradictory-stop-order:' + transition.id + ':' + routeId + ':' +
+                primary.source + ':' + other.source, 'contradictory-stop-order', {
+                    transitionId: transition.id,
+                    routeId: routeId,
+                    sourceA: primary.source,
+                    sourceB: other.source
+                });
+            return { conflict: true, candidate: null };
+        }
+        if (other.snapshot.stops.length > primary.snapshot.stops.length ||
+            (other.snapshot.stops.length === primary.snapshot.stops.length &&
+             priority[other.source] > priority[primary.source])) {
+            primary = other;
+        }
+    }
+
+    var meta = { routeNumber: null, routeName: null, destination: null, color: null };
+    var conflicts = {};
+    var truncated = primary.truncated;
+    for (var m = 0; m < valid.length; m++) {
+        var metaSource = valid[m].snapshot;
+        if (metaSource.routeNumber !== null) routeApplyMeta(meta, conflicts, 'routeNumber', metaSource.routeNumber);
+        if (metaSource.routeName !== null) routeApplyMeta(meta, conflicts, 'routeName', metaSource.routeName);
+        if (metaSource.destination !== null) routeApplyMeta(meta, conflicts, 'destination', metaSource.destination);
+        if (metaSource.color !== null) routeApplyMeta(meta, conflicts, 'color', metaSource.color);
+        if (valid[m].snapshot.stops.length >= primary.snapshot.stops.length && !valid[m].truncated) {
+            truncated = false;
+        }
+    }
+    var snapshot = routeMakeSnapshot(routeId, routeCloneStops(primary.snapshot.stops, routeId), meta);
+    return {
+        conflict: false,
+        candidate: {
+            snapshot: snapshot,
+            source: primary.source,
+            truncated: truncated,
+            sameRouteId: routeId === transition.fromRouteId
+        }
+    };
+}
+
+function routeCacheStatus(s, transition, pending) {
+    if (!pending || !pending.snapshot || !pending.snapshot.routeId) return 'EMPTY';
+    if (pending.truncated) return 'PARTIAL';
+    if (!routeValidateConnection(transition, pending.snapshot)) return 'PARTIAL';
+    return 'READY';
+}
+
+function routeMergeMetaFields(target, incoming, conflicts) {
+    if (!incoming) return;
+    if (incoming.routeNumber !== null) routeApplyMeta(target, conflicts, 'routeNumber', incoming.routeNumber);
+    if (incoming.routeName !== null) routeApplyMeta(target, conflicts, 'routeName', incoming.routeName);
+    if (incoming.destination !== null) routeApplyMeta(target, conflicts, 'destination', incoming.destination);
+    if (incoming.color !== null) routeApplyMeta(target, conflicts, 'color', incoming.color);
+}
+
+function routeMergeSameRoute(existing, incoming) {
+    var oldSnapshot = existing.snapshot;
+    var newSnapshot = incoming.snapshot;
+    var stops = oldSnapshot.stops.slice();
+    var usedIncomingStops = false;
+    var preserveReady = existing.status === 'READY';
+    if (!preserveReady && routeStopsCompatible(oldSnapshot.stops, newSnapshot.stops) &&
+        newSnapshot.stops.length > oldSnapshot.stops.length) {
+        stops = routeCloneStops(newSnapshot.stops, oldSnapshot.routeId);
+        usedIncomingStops = true;
+    }
+    var meta = {
+        routeNumber: oldSnapshot.routeNumber,
+        routeName: oldSnapshot.routeName,
+        destination: oldSnapshot.destination,
+        color: oldSnapshot.color
+    };
+    if (meta.routeNumber === null && newSnapshot.routeNumber !== null) meta.routeNumber = newSnapshot.routeNumber;
+    if (meta.routeName === null && newSnapshot.routeName !== null) meta.routeName = newSnapshot.routeName;
+    if (meta.destination === null && newSnapshot.destination !== null) meta.destination = newSnapshot.destination;
+    if (meta.color === null && newSnapshot.color !== null) meta.color = newSnapshot.color;
+    var snapshot = routeMakeSnapshot(oldSnapshot.routeId, stops, meta);
+    var truncated = existing.truncated ? (usedIncomingStops ? !!incoming.truncated : true) : false;
+    if (preserveReady) truncated = false;
+    return {
+        snapshot: snapshot,
+        source: usedIncomingStops ? incoming.source : existing.source,
+        truncated: truncated,
+        fetchedAt: existing.fetchedAt
+    };
+}
+
+function routeAcceptPendingCandidate(s, transition, incoming, obs, now) {
+    var pending = s.pending;
+    if (!pending || pending.transitionId !== transition.id) {
+        pending = s.pending = {
+            status: 'EMPTY',
+            transitionId: transition.id,
+            snapshot: null,
+            source: null,
+            fetchedAt: null,
+            truncated: false
+        };
+    }
+
+    var oldStatus = pending.status;
+    var oldRouteId = pending.snapshot ? pending.snapshot.routeId : '';
+    var newRouteId = incoming.snapshot.routeId;
+
+    if (oldRouteId && newRouteId !== oldRouteId) {
+        // A changed connection is accepted only after the same new target is
+        // observed for a time-based debounce.  A transient nextRouteId/raw ID
+        // change must not destroy an already validated cache.
+        if (s.observation.changeCandidate !== newRouteId) {
+            s.observation.changeCandidate = newRouteId;
+            s.observation.changeCandidateSince = now;
+            routeLogState(s, 'pending-change-observed', { observedRouteId: newRouteId });
+            return false;
+        }
+        if (now - s.observation.changeCandidateSince < ROUTE_CONFIG.changeHoldMs) return false;
+        pending.snapshot = incoming.snapshot;
+        pending.source = incoming.source;
+        pending.truncated = !!incoming.truncated;
+        pending.fetchedAt = now;
+        transition.expectedNextRouteId = newRouteId;
+        s.observation.changeCandidate = null;
+        s.observation.changeCandidateSince = null;
+        pending.status = routeCacheStatus(s, transition, pending);
+        routeLogState(s, 'pending-rebuilt', {
+            observedRouteId: newRouteId,
+            previousPendingRouteId: oldRouteId,
+            status: pending.status
+        });
+        return true;
+    }
+
+    if (!pending.snapshot) {
+        pending.snapshot = incoming.snapshot;
+        pending.source = incoming.source;
+        pending.truncated = !!incoming.truncated;
+        pending.fetchedAt = now;
+        if (!transition.expectedNextRouteId) transition.expectedNextRouteId = newRouteId;
+    } else {
+        var merged = routeMergeSameRoute(pending, incoming);
+        pending.snapshot = merged.snapshot;
+        pending.source = merged.source;
+        pending.truncated = merged.truncated;
+        if (merged.fetchedAt != null) pending.fetchedAt = merged.fetchedAt;
+        if (merged.source !== incoming.source && incoming.source !== pending.source) {
+            // The longer validated stop list may come from another source.
+            pending.fetchedAt = pending.fetchedAt || now;
+        }
+    }
+    s.observation.changeCandidate = null;
+    s.observation.changeCandidateSince = null;
+    if (!transition.expectedNextRouteId && newRouteId) transition.expectedNextRouteId = newRouteId;
+    pending.status = routeCacheStatus(s, transition, pending);
+    if (oldStatus !== pending.status && pending.status === 'READY') {
+        routeLogState(s, 'cache-ready', { reason: 'validated' });
+    } else if (pending.status !== 'EMPTY' && pending.status !== oldStatus) {
+        routeLogState(s, 'cache-status', { previousStatus: oldStatus, status: pending.status });
+    }
+    return true;
+}
+
+function routePrefetchNextRoute(s, obs, now) {
+    var transition = s.transition;
+    if (!transition) return;
+    if (!s.pending || s.pending.transitionId !== transition.id) {
+        s.pending = {
+            status: 'EMPTY',
+            transitionId: transition.id,
+            snapshot: null,
+            source: null,
+            fetchedAt: null,
+            truncated: false
+        };
+    }
+
+    var candidates = [];
+    var nextCandidate = routeCandidateFromNext(obs, transition);
+    if (nextCandidate) candidates.push(nextCandidate);
+    var allCandidate = routeCandidateFromAll(s, obs, transition);
+    if (allCandidate) candidates.push(allCandidate);
+    var thisCandidate = routeCandidateFromThis(obs, transition);
+    if (thisCandidate) candidates.push(thisCandidate);
+
+    if (!candidates.length) return;
+    var chosen = routeChooseCandidate(s, transition, candidates);
+    if (!chosen || chosen.conflict || !chosen.candidate) return;
+    routeAcceptPendingCandidate(s, transition, chosen.candidate, obs, now);
+}
+
+function routeTerminalStopFromActive(s) {
+    if (!s.active || !s.active.stops || !s.active.stops.length) return null;
+    var index = s.active.stops.length - 1;
+    var stop = s.active.stops[index];
+    if (!stop) return null;
+    return {
+        platformId: stop.platformId || '',
+        stationName: stop.name || '',
+        stopIndex: index,
+        distance: typeof stop.distance === 'number' ? stop.distance : null,
+        routeId: s.active.routeId
+    };
+}
+
+function routeHasDirectionHistory(s) {
+    return !!(s.observation.prevStopped || s.observation.prevDeparted ||
+        s.observation.sawPriorStop || s.observation.sawMotion);
+}
+
+function routeCreateTransition(s, terminal, obs, now, directArrived, beforePhase) {
+    s.sequence = (s.sequence || 0) + 1;
+    var activeStop = s.active && s.active.stops && s.active.stops[terminal.stopIndex];
+    var turnback = null;
+    if (activeStop && activeStop.turnbackKnown) turnback = !!activeStop.turnbackPlatform;
+    var historyReliable = !(directArrived && !routeHasDirectionHistory(s));
+    var baseReversed = typeof obs.reversed === 'boolean' ? obs.reversed : null;
+    if (!historyReliable && turnback === true) baseReversed = null;
+    var transition = {
+        id: s.sequence,
+        fromRouteId: s.active ? s.active.routeId : '',
+        expectedNextRouteId: null,
+        terminal: terminal,
+        departedPreviousStop: !!s.observation.prevDeparted || !!directArrived,
+        arrived: false,
+        committed: false,
+        departed: false,
+        turnback: turnback,
+        baseReversed: baseReversed,
+        targetReversed: null,
+        createdAt: now,
+        arrivedAt: null,
+        committedAt: null,
+        directionHistoryReliable: historyReliable
+    };
+    s.transition = transition;
+    s.pending = {
+        status: 'EMPTY',
+        transitionId: transition.id,
+        snapshot: null,
+        source: null,
+        fetchedAt: null,
+        truncated: false
+    };
+    s.observation.changeCandidate = null;
+    s.observation.changeCandidateSince = null;
+    s.observation.departureSince = null;
+    s.observation.contradictionId = null;
+    s.observation.contradictionSince = null;
+    s.observation.uncommittedRouteId = null;
+    s.observation.uncommittedSince = null;
+    s.observation.approachAbortSince = null;
+    routeLogState(s, 'transition-created', {
+        fromPhase: beforePhase || s.phase,
+        toPhase: directArrived ? 'TERMINAL' : 'APPROACHING',
+        terminalPlatformId: terminal.platformId,
+        terminalStation: terminal.stationName,
+        terminalDistance: terminal.distance,
+        departedPreviousStop: transition.departedPreviousStop
+    });
+    return transition;
+}
+
+function routeDetermineTurnback(s, obs, transition) {
+    if (!transition) return null;
+    if (transition.turnback !== null) return transition.turnback;
+    var value = null;
+    var activeStop = s.active && s.active.stops && s.active.stops[transition.terminal.stopIndex];
+    if (activeStop && activeStop.turnbackKnown) {
+        value = !!activeStop.turnbackPlatform;
+    }
+    if (value === null && obs.allStops && obs.allStops.length) {
+        var found = [];
+        for (var i = 0; i < obs.allStops.length; i++) {
+            var stop = obs.allStops[i];
+            if (!stop || !stop.turnbackKnown) continue;
+            if (transition.terminal.routeId && stop.routeId && stop.routeId !== transition.terminal.routeId) continue;
+            if (transition.terminal.platformId && stop.platformId !== transition.terminal.platformId) continue;
+            if (!routeSameStation(stop.name, transition.terminal.stationName)) continue;
+            found.push(!!stop.turnbackPlatform);
+        }
+        if (found.length) {
+            var first = found[0];
+            var same = true;
+            for (var j = 1; j < found.length; j++) {
+                if (found[j] !== first) same = false;
+            }
+            if (same) value = first;
+        }
+    }
+    if (value !== null) {
+        transition.turnback = value;
+        if (transition.directionHistoryReliable === false && value === true) {
+            transition.baseReversed = null;
+        }
+    }
+    return value;
+}
+
+function routeHasDwellEvidence(obs) {
+    return (obs.doorValue !== null && obs.doorValue > 0) ||
+        obs.doorOpening === true ||
+        (obs.dwell !== null && obs.dwell > 0);
+}
+
+function routeFindIndexByPlatform(stops, platformId, stationName, hint) {
+    if (!platformId) return -1;
+    var matches = [];
+    var fallback = [];
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop || stop.platformId !== platformId) continue;
+        fallback.push(i);
+        if (stationName && stop.name && routeSameStation(stop.name, stationName)) matches.push(i);
+        else if (!stationName || !stop.name) matches.push(i);
+    }
+    if (!matches.length) matches = fallback;
+    if (!matches.length) return -1;
+    if (matches.length === 1) return matches[0];
+    if (hint >= 0 && hint < stops.length) {
+        var best = matches[0];
+        var bestDistance = Math.abs(best - hint);
+        for (var m = 1; m < matches.length; m++) {
+            var d = Math.abs(matches[m] - hint);
+            if (d < bestDistance) {
+                best = matches[m];
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+    return -1;
+}
+
+function routeFindIndexByStation(stops, currentName, nextName, hint) {
+    if (!currentName) return -1;
+    var matches = [];
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop || !routeSameStation(stop.name, currentName)) continue;
+        var score = 0;
+        if (nextName && i + 1 < stops.length && stops[i + 1] && routeSameStation(stops[i + 1].name, nextName)) score += 10;
+        if (hint >= 0) score -= Math.min(5, Math.abs(i - hint)) * 0.1;
+        matches.push({ index: i, score: score });
+    }
+    if (!matches.length) return -1;
+    var best = matches[0];
+    var tied = false;
+    for (var m = 1; m < matches.length; m++) {
+        if (matches[m].score > best.score) {
+            best = matches[m];
+            tied = false;
+        } else if (matches[m].score === best.score) {
+            tied = true;
+        }
+    }
+    if (tied) return -1;
+    return best.index;
+}
+
+function routeFindIndexByRail(stops, rail, hint) {
+    if (rail === null || typeof rail !== 'number' || rail < 0) return -1;
+    var matches = [];
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop || stop.distance === null || typeof stop.distance !== 'number' || stop.distance < 0) continue;
+        if (Math.abs(stop.distance - rail) <= ROUTE_CONFIG.stopToleranceM) matches.push(i);
+    }
+    if (!matches.length) return -1;
+    if (matches.length === 1) return matches[0];
+    if (hint >= 0 && hint < stops.length) {
+        var best = matches[0];
+        var bestDistance = Math.abs(best - hint);
+        for (var m = 1; m < matches.length; m++) {
+            var d = Math.abs(matches[m] - hint);
+            if (d < bestDistance) {
+                best = matches[m];
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+    return -1;
+}
+
+function routeAnalyzePosition(s, obs) {
+    var result = {
+        observedIndex: -1,
+        platformIndex: -1,
+        stationIndex: -1,
+        railIndex: -1,
+        stoppedIndex: -1,
+        stopped: false,
+        atRest: false,
+        moving: false,
+        dwellEvidence: routeHasDwellEvidence(obs)
+    };
+    if (!s.active || !s.active.stops || !s.active.stops.length) return result;
+    var stops = s.active.stops;
+    var hint = s.progress && typeof s.progress.stopIndex === 'number' ? s.progress.stopIndex : 0;
+    var speedKnown = typeof obs.speed === 'number';
+    result.atRest = speedKnown && Math.abs(obs.speed) <= ROUTE_CONFIG.stopSpeedMs;
+    result.moving = speedKnown && obs.speed > ROUTE_CONFIG.stopSpeedMs;
+    result.platformIndex = routeFindIndexByPlatform(stops, obs.thisPlatformId, obs.thisStationName, hint);
+    result.stationIndex = routeFindIndexByStation(stops, obs.thisStationName, obs.nextStationName, hint);
+    result.railIndex = routeFindIndexByRail(stops, obs.railProgress, hint);
+    if (result.platformIndex >= 0) result.observedIndex = result.platformIndex;
+    else if (result.stationIndex >= 0) result.observedIndex = result.stationIndex;
+    else if (result.railIndex >= 0) result.observedIndex = result.railIndex;
+
+    if (result.atRest) {
+        if (result.platformIndex >= 0) {
+            result.stoppedIndex = result.platformIndex;
+        } else if (result.railIndex >= 0) {
+            result.stoppedIndex = result.railIndex;
+        } else if (result.stationIndex >= 0 && result.dwellEvidence) {
+            result.stoppedIndex = result.stationIndex;
+        }
+    }
+    result.stopped = result.stoppedIndex >= 0;
+    return result;
+}
+
+function routeUpdateProgress(s, obs, position, now) {
+    if (!s.active || !s.active.stops || !s.active.stops.length) return;
+    if (s.transition && s.transition.committed) return;
+    var stops = s.active.stops;
+    var n = stops.length;
+    if (position.stopped && position.stoppedIndex >= 0) {
+        var index = Math.max(0, Math.min(n - 1, position.stoppedIndex));
+        s.progress.stopIndex = index;
+        s.progress.stopped = true;
+        s.progress.mapStartIndex = Math.min(index, Math.max(0, n - 6));
+        if (index === n - 2) {
+            s.observation.prevStopped = true;
+            s.observation.prevDeparted = false;
+        } else if (index < n - 2) {
+            s.observation.prevStopped = false;
+            s.observation.prevDeparted = false;
+        }
+    } else {
+        if (s.observation.prevStopped && s.progress.stopIndex === n - 2 && position.moving) {
+            s.observation.prevDeparted = true;
+        }
+        if (position.observedIndex >= n - 1 && position.moving) {
+            s.observation.prevDeparted = true;
+        }
+        if (position.moving) s.progress.stopped = false;
+        // When speed/location observation is missing, preserve the last
+        // confirmed stop state instead of treating observation loss as departure.
+    }
+}
+
+function routeIsArrivalEvidence(s, obs, terminal, position) {
+    if (!terminal || obs.speed === null || Math.abs(obs.speed) > ROUTE_CONFIG.stopSpeedMs) return false;
+    var platformKnown = !!terminal.platformId;
+    var platformMatch = platformKnown && !!obs.thisPlatformId && obs.thisPlatformId === terminal.platformId;
+    var platformMismatch = platformKnown && !!obs.thisPlatformId && obs.thisPlatformId !== terminal.platformId;
+    if (platformMismatch) return false;
+    var stationMatch = !!obs.thisStationName && routeSameStation(obs.thisStationName, terminal.stationName);
+    var railAtTerminal = position && position.railIndex === terminal.stopIndex;
+    var indexMatch = position && position.observedIndex === terminal.stopIndex && platformKnown && !obs.thisPlatformId;
+    var locationMatch = platformMatch || (stationMatch && (!platformKnown || !obs.thisPlatformId)) || railAtTerminal || indexMatch;
+    if (!locationMatch) return false;
+
+    // Assumption inherited from JCM 2.2 usage: active-route stop distances and
+    // getRailProgress() share a coordinate system.  This must be verified in
+    // the real game; unavailable values remain null/-1 and never confirm arrival.
+    var distanceKnown = typeof terminal.distance === 'number' && terminal.distance >= 0 &&
+        typeof obs.railProgress === 'number' && obs.railProgress >= 0;
+    if (distanceKnown) {
+        return Math.abs(terminal.distance - obs.railProgress) <= ROUTE_CONFIG.stopToleranceM;
+    }
+    if (!routeHasDwellEvidence(obs)) return false;
+    if (position && position.stopped && position.stoppedIndex >= 0 && position.stoppedIndex < terminal.stopIndex) {
+        return false;
+    }
+    return platformMatch || stationMatch;
+}
+
+function routeDetectArrival(s, obs, now) {
+    var transition = s.transition;
+    if (!transition) return false;
+    if (transition.arrived) return true;
+    var position = s.observation.lastPosition || routeAnalyzePosition(s, obs);
+    if (!routeIsArrivalEvidence(s, obs, transition.terminal, position)) return false;
+
+    var fromPhase = s.phase;
+    transition.arrived = true;
+    transition.arrivedAt = now;
+    s.phase = 'TERMINAL';
+    s.progress.stopIndex = transition.terminal.stopIndex;
+    s.progress.stopped = true;
+    if (s.active && s.active.stops) {
+        s.progress.mapStartIndex = Math.min(s.progress.stopIndex, Math.max(0, s.active.stops.length - 6));
+    }
+    routeDetermineTurnback(s, obs, transition);
+    routeLogState(s, 'arrived', {
+        fromPhase: fromPhase,
+        toPhase: 'TERMINAL',
+        reason: 'terminal-stop-confirmed',
+        terminalPlatformId: transition.terminal.platformId,
+        railProgress: obs.railProgress,
+        speed: obs.speed,
+        dwell: obs.dwell,
+        doorValue: obs.doorValue,
+        doorOpening: obs.doorOpening
+    });
+    return true;
+}
+
+function routeCommitNextRoute(s, now) {
+    var t = s.transition;
+    var p = s.pending;
+    if (s.phase !== 'TERMINAL' || !t || !t.arrived || t.committed) return false;
+    if (!p || p.status !== 'READY' || p.transitionId !== t.id) {
+        routeLogOnce(s, 'commit-hold:' + t.id + ':cache-not-ready', 'commit-hold', {
+            reason: 'cache-not-ready'
+        });
+        return false;
+    }
+    if (s.observation.changeCandidate && p.snapshot &&
+        s.observation.changeCandidate !== p.snapshot.routeId) {
+        routeLogOnce(s, 'commit-hold:' + t.id + ':pending-change-unconfirmed', 'commit-hold', {
+            reason: 'pending-change-unconfirmed'
+        });
+        return false;
+    }
+    if (t.turnback === null || t.baseReversed === null) {
+        var holdReason = t.turnback === null ? 'turnback-unknown' : 'base-reversed-unknown';
+        routeLogOnce(s, 'commit-hold:' + t.id + ':' + holdReason, 'commit-hold', {
+            reason: holdReason
+        });
+        return false;
+    }
+    if (!routeValidateConnection(t, p.snapshot)) {
+        routeLogOnce(s, 'commit-hold:' + t.id + ':connection-invalid', 'commit-hold', {
+            reason: 'connection-invalid'
+        });
+        return false;
+    }
+
+    s.active = p.snapshot;
+    s.progress.stopIndex = 0;
+    s.progress.mapStartIndex = 0;
+    s.progress.stopped = true;
+    t.targetReversed = t.turnback ? !t.baseReversed : t.baseReversed;
+    t.committed = true;
+    t.committedAt = now;
+    routeLogState(s, 'committed', {
+        committedStatus: p.status,
+        cacheSource: p.source || '',
+        stationCount: p.snapshot.stops.length,
+        reason: t.turnback ? 'turnback' : 'through'
+    });
+    return true;
+}
+
+function routeDetectDeparture(s, obs, now) {
+    var transition = s.transition;
+    if (!transition || transition.departed || !transition.arrived) return false;
+    if (s.phase !== 'TERMINAL') return false;
+    var moving = obs.speed !== null && obs.speed > ROUTE_CONFIG.departureSpeedMs;
+    if (!moving) {
+        s.observation.departureSince = null;
+        return false;
+    }
+    var movedAway = false;
+    if (transition.terminal.distance !== null && obs.railProgress !== null) {
+        movedAway = Math.abs(transition.terminal.distance - obs.railProgress) > ROUTE_CONFIG.departureMoveM;
+    }
+    var platformChanged = !!transition.terminal.platformId && !!obs.thisPlatformId &&
+        obs.thisPlatformId !== transition.terminal.platformId;
+    var stationChanged = !!obs.thisStationName &&
+        !routeSameStation(obs.thisStationName, transition.terminal.stationName);
+    var movedEvidence = movedAway || platformChanged || stationChanged;
+    var speedOnly = !movedEvidence && obs.speed !== null && obs.speed > 1.0;
+    if (!movedEvidence && !speedOnly) {
+        s.observation.departureSince = null;
+        return false;
+    }
+    if (s.observation.departureSince === null) {
+        s.observation.departureSince = now;
+        return false;
+    }
+    var hold = movedEvidence ? ROUTE_CONFIG.departureHoldMs : 300;
+    if (now - s.observation.departureSince < hold) return false;
+
+    var fromPhase = s.phase;
+    transition.departed = true;
+    s.phase = 'DEPARTING';
+    s.progress.stopped = false;
+    s.observation.departureSince = null;
+    routeLogState(s, 'departed', {
+        fromPhase: fromPhase,
+        toPhase: 'DEPARTING',
+        reason: movedAway ? 'moved-away' : platformChanged ? 'platform-changed' :
+            stationChanged ? 'station-changed' : 'speed-sustained',
+        railProgress: obs.railProgress,
+        speed: obs.speed
+    });
+    return true;
+}
+
+function routeFindProgressIndex(snapshot, obs, hint) {
+    if (!snapshot || !snapshot.stops || !snapshot.stops.length) return 0;
+    var stops = snapshot.stops;
+    var startHint = typeof hint === 'number' ? hint : 0;
+    var index = routeFindIndexByPlatform(stops, obs.thisPlatformId, obs.thisStationName, startHint);
+    if (index >= 0) return index;
+    index = routeFindIndexByStation(stops, obs.thisStationName, obs.nextStationName, startHint);
+    if (index >= 0) return index;
+    return 0;
+}
+
+function routeStopsPrefixMatches(activeStops, observedStops) {
+    if (!activeStops || !observedStops || observedStops.length < 2) return false;
+    if (observedStops.length !== activeStops.length) return false;
+    for (var i = 0; i < activeStops.length; i++) {
+        var a = activeStops[i], b = observedStops[i];
+        if (!a || !b) return false;
+        if (!b.routeId || b.routeId !== a.routeId) return false;
+        if (b.platformId && a.platformId && b.platformId !== a.platformId) return false;
+        if (!routeSameStation(a.name, b.name)) return false;
+    }
+    return true;
+}
+
+function routeReleaseTransition(s, reason, now, fromPhase) {
+    var oldId = s.transition ? s.transition.id : 0;
+    s.transition = null;
+    s.pending = null;
+    s.observation.changeCandidate = null;
+    s.observation.changeCandidateSince = null;
+    s.observation.departureSince = null;
+    s.observation.contradictionId = null;
+    s.observation.contradictionSince = null;
+    s.observation.uncommittedRouteId = null;
+    s.observation.uncommittedSince = null;
+    s.observation.approachAbortSince = null;
+    s.observation.prevStopped = false;
+    s.observation.prevDeparted = false;
+    routeLogState(s, 'transition-released', {
+        transitionId: oldId,
+        releasedTransitionId: oldId,
+        fromPhase: fromPhase || '',
+        toPhase: s.phase,
+        reason: reason,
+        time: now
+    });
+}
+
+function routeFinishHandoff(s, snapshot, obs, now, reason) {
+    var fromPhase = s.phase;
+    var index = routeFindProgressIndex(snapshot, obs, 0);
+    s.active = snapshot;
+    s.phase = 'RUNNING';
+    s.progress.stopIndex = index;
+    s.progress.mapStartIndex = Math.min(index, Math.max(0, snapshot.stops.length - 6));
+    s.progress.stopped = false;
+    s.observation.sawPriorStop = false;
+    s.observation.sawMotion = false;
+    routeReleaseTransition(s, reason, now, fromPhase);
+}
+
+function routeHasProgressBeyondTerminal(snapshot, obs) {
+    if (!snapshot || !snapshot.stops || snapshot.stops.length < 2) return false;
+    for (var i = 1; i < snapshot.stops.length; i++) {
+        var stop = snapshot.stops[i];
+        if (!stop) continue;
+        if (obs.thisPlatformId && stop.platformId && obs.thisPlatformId === stop.platformId) {
+            if (!(snapshot.stops[0] && snapshot.stops[0].platformId === obs.thisPlatformId)) return true;
+        }
+        if (obs.thisStationName && routeSameStation(obs.thisStationName, stop.name) &&
+            !(snapshot.stops[0] && routeSameStation(obs.thisStationName, snapshot.stops[0].name))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function routeCanReleaseTransition(s, obs, transition) {
+    if (!transition || !transition.committed || !transition.departed) return false;
+    if (s.phase !== 'DEPARTING' || !s.active) return false;
+    if (!obs.rawThisRouteId || obs.rawThisRouteId !== s.active.routeId) return false;
+    if (typeof obs.reversed !== 'boolean') return false;
+    if (typeof transition.targetReversed !== 'boolean' || obs.reversed !== transition.targetReversed) return false;
+    if (!routeStopsPrefixMatches(s.active.stops, obs.thisStops)) return false;
+    if (transition.fromRouteId === s.active.routeId) {
+        if (!routeHasProgressBeyondTerminal(s.active, obs)) return false;
+    }
+    return true;
+}
+
+function routeBuildSnapshotFromThis(obs, requireMetadata) {
+    if (!obs.thisStops || obs.thisStops.length < 2) return null;
+    var routeId = obs.rawThisRouteId;
+    if (!routeId) {
+        for (var i = 0; i < obs.thisStops.length; i++) {
+            var stop = obs.thisStops[i];
+            if (stop && stop.routeId) {
+                if (!routeId) routeId = stop.routeId;
+                else if (routeId !== stop.routeId) return null;
+            }
+        }
+    }
+    if (!routeId) return null;
+    var stops = obs.thisStops;
+    for (var j = 0; j < stops.length; j++) {
+        var item = stops[j];
+        if (!item || !item.name) return null;
+        if (item.routeId && item.routeId !== routeId) return null;
+        if (item.platformId && item.platformId === '0') return null;
+    }
+    var meta = routeMetaFor(obs, routeId, stops, 'THIS');
+    var snapshot = routeMakeSnapshot(routeId, routeCloneStops(stops, routeId), meta.meta);
+    if (requireMetadata && !routeMetadataReady(snapshot)) return null;
+    return snapshot;
+}
+
+function routeMergeActiveFromObservation(s, obs) {
+    if (!s.active || !obs.rawThisRouteId || obs.rawThisRouteId !== s.active.routeId) return;
+    if (obs.thisStops && obs.thisStops.length >= 2) {
+        var valid = true;
+        for (var i = 0; i < obs.thisStops.length; i++) {
+            var stop = obs.thisStops[i];
+            if (!stop || !stop.name) { valid = false; break; }
+            if (stop.routeId && stop.routeId !== s.active.routeId) { valid = false; break; }
+        }
+        if (valid && routeStopsCompatible(s.active.stops, obs.thisStops) &&
+            obs.thisStops.length >= s.active.stops.length) {
+            s.active.stops = routeCloneStops(obs.thisStops, s.active.routeId);
+        }
+    }
+    var meta = routeMetaFor(obs, s.active.routeId, s.active.stops, 'THIS');
+    if (s.active.routeNumber === null && meta.meta.routeNumber !== null) s.active.routeNumber = meta.meta.routeNumber;
+    if (s.active.routeName === null && meta.meta.routeName !== null) s.active.routeName = meta.meta.routeName;
+    if (s.active.destination === null && meta.meta.destination !== null) s.active.destination = meta.meta.destination;
+    if (s.active.color === null && meta.meta.color !== null) s.active.color = meta.meta.color;
+}
+
+function routeShouldStartApproach(s, obs, position) {
+    if (!s.active || !s.active.stops || s.active.stops.length < 2) return false;
+    var terminal = routeTerminalStopFromActive(s);
+    if (!terminal || !terminal.stationName) return false;
+    var n = s.active.stops.length;
+    if (position.stopped && position.stoppedIndex >= 0 && position.stoppedIndex < n - 1) return false;
+
+    var currentPlatformTerminal = terminal.platformId && obs.thisPlatformId &&
+        obs.thisPlatformId === terminal.platformId;
+    var currentStationTerminal = !!obs.thisStationName &&
+        routeSameStation(obs.thisStationName, terminal.stationName);
+    if (position.stopped && position.stoppedIndex === n - 1) return true;
+    if (currentPlatformTerminal || currentStationTerminal) return true;
+
+    var departed = s.observation.prevDeparted ||
+        (s.progress.stopIndex >= n - 2 && position.moving) ||
+        position.observedIndex >= n - 1;
+    var distanceKnown = terminal.distance !== null && obs.railProgress !== null;
+    var distanceNear = distanceKnown &&
+        (terminal.distance - obs.railProgress) <= ROUTE_CONFIG.approachDistanceM &&
+        (terminal.distance - obs.railProgress) >= -ROUTE_CONFIG.stopToleranceM;
+    if (distanceNear && !(position.stopped && position.stoppedIndex < n - 1)) return true;
+    // When stop distances are unavailable, use terminal home / station progress.
+    if (!distanceKnown && departed && obs.nextStationName &&
+        routeSameStation(obs.nextStationName, terminal.stationName)) return true;
+    return false;
+}
+
+function routeAbortApproachIfNeeded(s, obs, now) {
+    var transition = s.transition;
+    if (!transition || transition.arrived) {
+        s.observation.approachAbortSince = null;
+        return false;
+    }
+    var far = false;
+    if (transition.terminal.distance !== null && obs.railProgress !== null) {
+        far = (transition.terminal.distance - obs.railProgress) >
+            ROUTE_CONFIG.approachDistanceM + 100;
+    }
+    var position = s.observation.lastPosition;
+    var leftTerminalSegment = false;
+    if (!far && position && position.stopped && position.stoppedIndex >= 0 &&
+        position.stoppedIndex < transition.terminal.stopIndex - 1) {
+        leftTerminalSegment = true;
+    }
+    if (!far && !leftTerminalSegment &&
+        (transition.terminal.distance === null || obs.railProgress === null) &&
+        position && position.observedIndex >= 0 &&
+        position.observedIndex < transition.terminal.stopIndex - 1) {
+        leftTerminalSegment = true;
+    }
+    if (!far && !leftTerminalSegment) {
+        s.observation.approachAbortSince = null;
+        return false;
+    }
+    if (s.observation.approachAbortSince === null) {
+        s.observation.approachAbortSince = now;
+        return false;
+    }
+    if (now - s.observation.approachAbortSince < ROUTE_CONFIG.approachAbortHoldMs) return false;
+    var fromPhase = s.phase;
+    s.phase = 'RUNNING';
+    routeReleaseTransition(s, 'approach-aborted', now, fromPhase);
+    return true;
+}
+
+function routeIsOutOfServiceEvidence(s, obs) {
+    if (obs.onRoute === false) return true;
+    if (obs.onRoute === true) {
+        if (s.transition) return false;
+        if (s.phase === 'TERMINAL') return false;
+        // Only confirmed zero/empty values count; getter failures are unknown
+        // observations and must not be treated as service termination.
+        if (obs.thisRouteIdKnown && !obs.rawThisRouteId &&
+            obs.nextRouteIdKnown && !obs.rawNextRouteId &&
+            obs.thisPlatformKnown && !obs.thisPlatformId &&
+            obs.thisStationKnown && !obs.thisStationName &&
+            obs.thisStopsOk && (!obs.thisStops || obs.thisStops.length === 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function routeEnterOutOfService(s, obs, now, reason) {
+    var oldPhase = s.phase;
+    var oldId = s.transition ? s.transition.id : 0;
+    s.phase = 'OUT_OF_SERVICE';
+    s.active = null;
+    s.pending = null;
+    s.transition = null;
+    s.progress = { stopIndex: 0, mapStartIndex: 0, stopped: false };
+    s.observation.prevStopped = false;
+    s.observation.prevDeparted = false;
+    s.observation.sawPriorStop = false;
+    s.observation.sawMotion = false;
+    s.observation.departureSince = null;
+    s.observation.changeCandidate = null;
+    s.observation.changeCandidateSince = null;
+    s.observation.contradictionId = null;
+    s.observation.contradictionSince = null;
+    s.observation.uncommittedRouteId = null;
+    s.observation.uncommittedSince = null;
+    s.observation.approachAbortSince = null;
+    routeLogState(s, 'out-of-service', {
+        transitionId: oldId,
+        fromPhase: oldPhase,
+        toPhase: 'OUT_OF_SERVICE',
+        releasedTransitionId: oldId,
+        reason: reason || 'service-ended',
+        rawThisRouteId: obs.rawThisRouteId
+    });
+    if (oldId) {
+        routeLog(s, 'cache-released', {
+            transitionId: oldId,
+            reason: reason || 'service-ended',
+            phase: 'OUT_OF_SERVICE'
+        });
+    }
+}
+
+function routeStartRunning(s, snapshot, obs, now) {
+    s.active = snapshot;
+    s.phase = 'RUNNING';
+    s.transition = null;
+    s.pending = null;
+    var index = routeFindProgressIndex(snapshot, obs, 0);
+    s.progress = {
+        stopIndex: index,
+        mapStartIndex: Math.min(index, Math.max(0, snapshot.stops.length - 6)),
+        stopped: false
+    };
+    s.observation.prevStopped = false;
+    s.observation.prevDeparted = false;
+    s.observation.sawPriorStop = false;
+    s.observation.sawMotion = false;
+    routeLogState(s, 'running-started', {
+        fromPhase: 'OUT_OF_SERVICE',
+        toPhase: 'RUNNING',
+        reason: 'service-confirmed',
+        previousPhase: 'OUT_OF_SERVICE'
+    });
+}
+
+function routeTryContradictionRecovery(s, obs, now) {
+    var transition = s.transition;
+    if (!transition || !transition.committed || s.phase !== 'DEPARTING') return false;
+    if (!obs.rawThisRouteId || obs.rawThisRouteId === s.active.routeId ||
+        obs.rawThisRouteId === transition.fromRouteId) {
+        s.observation.contradictionId = null;
+        s.observation.contradictionSince = null;
+        return false;
+    }
+    if (obs.onRoute !== true || typeof obs.reversed !== 'boolean') return false;
+    var snapshot = routeBuildSnapshotFromThis(obs, true);
+    if (!snapshot) return false;
+    if (s.observation.contradictionId !== obs.rawThisRouteId) {
+        s.observation.contradictionId = obs.rawThisRouteId;
+        s.observation.contradictionSince = now;
+        return false;
+    }
+    if (now - s.observation.contradictionSince < ROUTE_CONFIG.contradictionHoldMs) return false;
+    routeLogState(s, 'route-contradiction', {
+        reason: 'confirmed-other-route',
+        displayedRouteId: s.active.routeId,
+        actualRouteId: obs.rawThisRouteId,
+        rawThisRouteId: obs.rawThisRouteId
+    });
+    routeFinishHandoff(s, snapshot, obs, now, 'contradiction-recovery');
+    return true;
+}
+
+function routeTryUncommittedHandoff(s, obs, now) {
+    var transition = s.transition;
+    if (!transition || transition.committed) return false;
+    if (!obs.rawThisRouteId || obs.rawThisRouteId === transition.fromRouteId) {
+        s.observation.uncommittedRouteId = null;
+        s.observation.uncommittedSince = null;
+        return false;
+    }
+    if (obs.onRoute !== true || typeof obs.reversed !== 'boolean') return false;
+    var snapshot = routeBuildSnapshotFromThis(obs, true);
+    if (!snapshot) return false;
+    if (s.observation.uncommittedRouteId !== obs.rawThisRouteId) {
+        s.observation.uncommittedRouteId = obs.rawThisRouteId;
+        s.observation.uncommittedSince = now;
+        return false;
+    }
+    if (now - s.observation.uncommittedSince < ROUTE_CONFIG.contradictionHoldMs) return false;
+    var expectedId = transition.expectedNextRouteId ||
+        (s.pending && s.pending.snapshot ? s.pending.snapshot.routeId : '');
+    if (expectedId && expectedId !== obs.rawThisRouteId) {
+        routeLogState(s, 'route-contradiction', {
+            reason: 'uncommitted-other-route',
+            expectedRouteId: expectedId,
+            actualRouteId: obs.rawThisRouteId,
+            rawThisRouteId: obs.rawThisRouteId
+        });
+    }
+    routeLogState(s, 'uncommitted-handoff', {
+        reason: 'continuous-next-route-confirmed',
+        previousTransitionId: transition.id,
+        actualRouteId: obs.rawThisRouteId,
+        rawThisRouteId: obs.rawThisRouteId
+    });
+    routeFinishHandoff(s, snapshot, obs, now, 'uncommitted-departure');
+    return true;
+}
+
+function routeHandleDeparting(s, obs, now) {
+    var transition = s.transition;
+    if (!transition) return;
+    if (transition.committed) {
+        if (routeTryContradictionRecovery(s, obs, now)) return;
+        if (routeCanReleaseTransition(s, obs, transition)) {
+            routeFinishHandoff(s, s.active, obs, now, 'next-route-confirmed');
+        }
+        return;
+    }
+    routeTryUncommittedHandoff(s, obs, now);
+}
+
+function routeStep(s, obs, now) {
+    routeLogApiErrors(s, obs);
+    if (typeof obs.reversed === 'boolean') s.observation.knownReversed = obs.reversed;
+
+    var outEvidence = routeIsOutOfServiceEvidence(s, obs);
+    if (outEvidence) {
+        if (s.observation.outSince === null) s.observation.outSince = now;
+    } else {
+        s.observation.outSince = null;
+    }
+    var outConfirmed = outEvidence && s.observation.outSince !== null &&
+        now - s.observation.outSince >= ROUTE_CONFIG.outOfServiceHoldMs;
+
+    if (outConfirmed) {
+        if (s.phase !== 'OUT_OF_SERVICE' || s.active || s.transition || s.pending) {
+            routeEnterOutOfService(s, obs, now, obs.onRoute === false ? 'on-route-false' : 'no-service-data');
+        }
+        return;
+    }
+
+    if (s.phase === 'OUT_OF_SERVICE') {
+        if (obs.onRoute === true) {
+            var startSnapshot = routeBuildSnapshotFromThis(obs, false);
+            if (startSnapshot) routeStartRunning(s, startSnapshot, obs, now);
+        }
+        return;
+    }
+
+    if (!s.active) {
+        if (obs.onRoute === true) {
+            var recovered = routeBuildSnapshotFromThis(obs, false);
+            if (recovered) routeStartRunning(s, recovered, obs, now);
+        }
+        return;
+    }
+
+    if (s.transition && s.phase === 'APPROACHING' && !s.transition.arrived &&
+        s.transition.baseReversed === null && s.transition.directionHistoryReliable !== false &&
+        typeof obs.reversed === 'boolean') {
+        s.transition.baseReversed = obs.reversed;
+    }
+
+    if (s.phase === 'DEPARTING' && s.transition && s.transition.committed) {
+        // The committed view and direction are frozen until handoff or a
+        // confirmed conflicting route.
+        routeHandleDeparting(s, obs, now);
+        return;
+    }
+
+    routeMergeActiveFromObservation(s, obs);
+    var position = routeAnalyzePosition(s, obs);
+    s.observation.lastPosition = position;
+    if (position.moving) s.observation.sawMotion = true;
+    if (position.stopped && position.stoppedIndex >= 0 && s.active && s.active.stops &&
+        position.stoppedIndex < s.active.stops.length - 1) {
+        s.observation.sawPriorStop = true;
+    }
+    routeUpdateProgress(s, obs, position, now);
+
+    if (s.phase === 'RUNNING') {
+        if (s.transition) {
+            // Defensive recovery from an inconsistent state.
+            s.phase = 'APPROACHING';
+        } else {
+            var terminal = routeTerminalStopFromActive(s);
+            if (!terminal) return;
+            if (routeIsArrivalEvidence(s, obs, terminal, position)) {
+                var before = s.phase;
+                var arrivedTransition = routeCreateTransition(s, terminal, obs, now, true, before);
+                arrivedTransition.arrived = true;
+                arrivedTransition.arrivedAt = now;
+                s.phase = 'TERMINAL';
+                s.progress.stopIndex = terminal.stopIndex;
+                s.progress.stopped = true;
+                s.progress.mapStartIndex = Math.min(terminal.stopIndex,
+                    Math.max(0, s.active.stops.length - 6));
+                routeDetermineTurnback(s, obs, arrivedTransition);
+                routeLogState(s, 'arrived', {
+                    fromPhase: 'RUNNING',
+                    toPhase: 'TERMINAL',
+                    reason: 'missed-approach-direct-arrival',
+                    terminalPlatformId: terminal.platformId,
+                    railProgress: obs.railProgress,
+                    speed: obs.speed,
+                    dwell: obs.dwell,
+                    doorValue: obs.doorValue,
+                    doorOpening: obs.doorOpening
+                });
+                routePrefetchNextRoute(s, obs, now);
+                routeCommitNextRoute(s, now);
+                return;
+            }
+            if (routeShouldStartApproach(s, obs, position)) {
+                var priorPhase = s.phase;
+                routeCreateTransition(s, terminal, obs, now, false, priorPhase);
+                s.phase = 'APPROACHING';
+                routePrefetchNextRoute(s, obs, now);
+                return;
+            }
+        }
+    }
+
+    if (s.phase === 'APPROACHING') {
+        routePrefetchNextRoute(s, obs, now);
+        if (routeDetectArrival(s, obs, now)) {
+            routePrefetchNextRoute(s, obs, now);
+            routeCommitNextRoute(s, now);
+            return;
+        }
+        routeAbortApproachIfNeeded(s, obs, now);
+        return;
+    }
+
+    if (s.phase === 'TERMINAL') {
+        var transition = s.transition;
+        if (!transition) {
+            s.phase = 'RUNNING';
+            return;
+        }
+        if (!transition.committed) {
+            routeDetermineTurnback(s, obs, transition);
+            routePrefetchNextRoute(s, obs, now);
+            routeDetermineTurnback(s, obs, transition);
+            var terminalPosition = s.observation.lastPosition;
+            var stillStopped = !(terminalPosition && terminalPosition.moving) &&
+                s.observation.departureSince === null;
+            if (stillStopped) routeCommitNextRoute(s, now);
+            // Never commit a missed terminal stop after movement has begun.
+        }
+        if (!transition.departed) {
+            routeDetectDeparture(s, obs, now);
+        }
+        if (s.phase === 'DEPARTING') routeHandleDeparting(s, obs, now);
+        return;
+    }
+
+    if (s.phase === 'DEPARTING') {
+        routeHandleDeparting(s, obs, now);
+    }
+}
+
+function routeBuildView(s, obs) {
+    var phase = s.phase || 'OUT_OF_SERVICE';
+    var active = s.active;
+    var transition = s.transition;
+    var outOfService = phase === 'OUT_OF_SERVICE' || !active;
+    var known = s.observation ? s.observation.knownReversed : null;
+    var displayReversed = known === true;
+    var targetReversed = typeof known === 'boolean' ? known : null;
+
+    if (transition && transition.committed &&
+        (phase === 'TERMINAL' || phase === 'DEPARTING')) {
+        if (typeof transition.targetReversed === 'boolean') {
+            displayReversed = transition.targetReversed;
+            targetReversed = transition.targetReversed;
+        }
+    }
+
+    var stops = active && active.stops ? active.stops : [];
+    var stopIndex = s.progress ? s.progress.stopIndex : 0;
+    if (stopIndex < 0 || stopIndex >= stops.length) stopIndex = 0;
+    var mapStartIndex = s.progress ? s.progress.mapStartIndex : 0;
+    var maxStart = Math.max(0, stops.length - 6);
+    if (mapStartIndex < 0 || mapStartIndex > maxStart) mapStartIndex = Math.min(stopIndex, maxStart);
+    var mapIndex = stopIndex - mapStartIndex;
+    if (mapIndex < 0) mapIndex = 0;
+
+    var departureNumber = '';
+    if (!outOfService && obs) {
+        if (transition && transition.committed &&
+            (phase === 'TERMINAL' || phase === 'DEPARTING')) {
+            if (obs.rawThisRouteId && active && obs.rawThisRouteId === active.routeId) {
+                departureNumber = obs.departureNumber || '';
+            }
+        } else {
+            departureNumber = obs.departureNumber || '';
+        }
+    }
+
+    return {
+        phase: phase,
+        transitionId: transition ? transition.id : 0,
+        routeId: active ? active.routeId : '',
+        routeNumberRaw: active && active.routeNumber !== null ? routeText(active.routeNumber) : '',
+        routeNameRaw: active && active.routeName !== null ? routeText(active.routeName) : '',
+        destinationRaw: active && active.destination !== null ? routeText(active.destination) : '',
+        color: active && typeof active.color === 'number' ? active.color : 0,
+        stops: stops,
+        stopIndex: stopIndex,
+        mapStartIndex: mapStartIndex,
+        mapIndex: mapIndex,
+        stopped: outOfService ? false : !!(s.progress && s.progress.stopped),
+        displayReversed: !!displayReversed,
+        targetReversed: targetReversed,
+        departureNumber: departureNumber,
+        outOfService: outOfService
+    };
+}
+
+function routeUpdate(state, vehicle) {
+    if (!state) state = routeCreate();
+    try {
+        var now = Date.now();
+        var obs = routeReadVehicleData(vehicle);
+        routeUpdateObservation(state, obs);
+        routeStep(state, obs, now);
+        return routeBuildView(state, obs);
+    } catch (e) {
+        if (!state.observation) state.observation = routeCreate().observation;
+        var key = 'render:' + routeErrorType(e);
+        if (key !== state.observation.lastErrorKey) {
+            state.observation.lastErrorKey = key;
+            routeLog(state, 'route-error', {
+                error: routeText(e && e.message ? e.message : e),
+                phase: state.phase
+            });
+        }
+        return routeBuildView(state, null);
+    }
+}

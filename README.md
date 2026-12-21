@@ -69,8 +69,14 @@ assets/mtr/
   mct_a/w/                  : 広幅のモデル・テクスチャ
   properties_mct_a_*.json   : 幅・車種別の描画設定
   definition_mct_a_*.json   : 幅別のパーツ配置定義
-  scripts/mct_a_displays.js : JCM 2.2用 車内LCD・車外LED・UVカットガラス描画
-  fonts/                    : DotGothic16フォントとOFLライセンス
+  scripts/
+    mct_a_displays.js : MCT-A CONFIG・create/render/dispose エントリー
+    mct_common.js     : 共通ライフサイクル・パネル・汎用関数
+    mct_route.js      : 運行情報、次路線キャッシュ、状態遷移、RouteView
+    mct_lcd.js        : LCD表示モデル・描画
+    mct_led.js        : 車外LED描画
+    mct_glass.js      : ガラス描画
+  fonts/              : DotGothic16フォントとOFLライセンス
   sounds/mct_a/             : MCT-A付属のドア音（Eidan 9000系サウンド使用時は未使用）
   sounds.json               : サウンドイベント定義
 ```
@@ -79,7 +85,9 @@ assets/mtr/
 
 - モデルは `MCTA_base.zip` を RTM MQO から MTR4 向けに変換したものです。変換スクリプトはこのパックには含まれていません。
 - OBJ は `flipTextureV = true`（BlenderエクスポートのV方向）です。
-- 車内LCD・車外LED・UVカットガラスは `mct_a_displays.js` が実行時に描画します。
+- 車内LCD・車外LED・UVカットガラスは `mct_a_displays.js` から共通ライフサイクルを経由して実行時に描画します。
+- 運行状態と次路線キャッシュは `mct_route.js` が一元管理し、LCD・LED は同一フレームの `RouteView` のみを描画入力にします。
+- デバッグログは `CONFIG.debugRoute = true` で切り替えられます（利用可能な `console.log` / `print` がある環境でのみ出力）。
 - 車両定義の `bveSoundBaseResource` に `eidan_9000` を設定し、MTR4本体同梱のEidan 9000系サウンド（走行音・ドア音）を使用しています。
 - 横長の前照灯・尾灯は `headlight_glow` / `taillight_glow`、丸形前照灯は `projector_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
 - 詳細なパーツ構成や描画条件は、各車両の `properties_mct_a_*.json` と OBJ/MTL を参照してください。
@@ -87,7 +95,8 @@ assets/mtr/
 スクリプトの構文確認:
 
 ```bash
-node --check assets/mtr/scripts/mct_a_displays.js
+for f in assets/mtr/scripts/*.js; do node --check "$f" || exit 1; done
+git diff --check
 ```
 
 ## ライセンス・クレジット
