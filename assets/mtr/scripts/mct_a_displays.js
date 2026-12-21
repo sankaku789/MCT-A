@@ -4,7 +4,7 @@ var CONFIG = {
     doorIndicator: false,
     textureBase: 'mtr:mct_a/',
     convertibleSeat: false,
-    debugRoute: true
+    debugRoute: false
 };
 
 include(Resources.id('mtr:scripts/mct_common.js'));
