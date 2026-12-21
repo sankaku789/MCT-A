@@ -246,14 +246,16 @@ function routeMarkerColor(routeColor) {
     if (!isFinite(routeValue)) routeValue = 0;
     routeValue = routeValue & 0xffffff;
     var routeLum = lcdRelativeLuminance(routeValue);
+    var brightRoute = routeLum >= 0.35;
+    var lumWeight = brightRoute ? 300 : 100;
     var best = lcdMarkerPalette[0];
     var bestScore = -1;
     for (var i = 0; i < lcdMarkerPalette.length; i++) {
         var candidate = lcdMarkerPalette[i];
         if (candidate === routeValue) continue;
-        if (candidate === 0x151515 && routeLum < 0.35) continue;
+        if (candidate === 0x151515 && !brightRoute) continue;
         var score = lcdColorDistance(routeValue, candidate) +
-            300 * Math.abs(routeLum - lcdRelativeLuminance(candidate));
+            lumWeight * Math.abs(routeLum - lcdRelativeLuminance(candidate));
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
