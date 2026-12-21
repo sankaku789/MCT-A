@@ -292,10 +292,10 @@ function paintLcdSide(g, info, pointsLeft) {
             g.fill(path);
         };
         var red = new java.awt.Color(0xc92632);
-        var grey = new java.awt.Color(0x9f9f9f);
+        var passedColor = new java.awt.Color(0xbfbfbf);
         if (moving || (info.current && index > 0)) {
             var greyTip = moving ? arrowTip : Math.round((centers[index - 1] + centers[index]) / 2);
-            segment(bandLeft, greyTip, grey);
+            segment(bandLeft, greyTip, passedColor);
         }
         if (info.current) {
             segment(index > 0 ? greyTip + gap : bandLeft, arrowTip, red);
@@ -310,7 +310,8 @@ function paintLcdSide(g, info, pointsLeft) {
         g.setTransform(transform);
         for (var i = 0; i < stations.length; i++) {
             var x = pointsLeft ? 1024 - centers[i] : centers[i];
-            text(stations[i], x, 302, step - 18, 52, ink);
+            var passedStation = info.current ? i < index : (moving && i <= index);
+            text(stations[i], x, 302, step - 18, 52, passedStation ? passedColor : ink);
             if (i <= index && (info.current || moving)) {
                 g.setColor(white);
                 g.fillOval(x - 10, mid - 10, 20, 20);
