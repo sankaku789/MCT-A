@@ -212,6 +212,56 @@ function paintCarNumber(texture, carNumber) {
     texture.upload();
 }
 
+// Pick a readable current-position/arrow color from a small curated palette.
+// Candidates use both RGB distance and brightness difference against the route
+// color; black is only considered for bright route colors.
+var lcdMarkerPalette = [0xe02020, 0x1e6fd9, 0x008a3c, 0xd97700, 0x151515];
+
+function lcdColorChannels(color) {
+    var value = Number(color);
+    if (!isFinite(value)) value = 0;
+    value = value & 0xffffff;
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function lcdRelativeLuminance(color) {
+    var channels = lcdColorChannels(color);
+    function linear(value) {
+        var v = value / 255;
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * linear(channels[0]) +
+        0.7152 * linear(channels[1]) +
+        0.0722 * linear(channels[2]);
+}
+
+function lcdColorDistance(a, b) {
+    var ca = lcdColorChannels(a), cb = lcdColorChannels(b);
+    var dr = ca[0] - cb[0], dg = ca[1] - cb[1], db = ca[2] - cb[2];
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+function routeMarkerColor(routeColor) {
+    var routeValue = Number(routeColor);
+    if (!isFinite(routeValue)) routeValue = 0;
+    routeValue = routeValue & 0xffffff;
+    var routeLum = lcdRelativeLuminance(routeValue);
+    var best = lcdMarkerPalette[0];
+    var bestScore = -1;
+    for (var i = 0; i < lcdMarkerPalette.length; i++) {
+        var candidate = lcdMarkerPalette[i];
+        if (candidate === routeValue) continue;
+        if (candidate === 0x151515 && routeLum < 0.35) continue;
+        var score = lcdColorDistance(routeValue, candidate) +
+            300 * Math.abs(routeLum - lcdRelativeLuminance(candidate));
+        if (score > bestScore) {
+            bestScore = score;
+            best = candidate;
+        }
+    }
+    return best;
+}
+
 function paintLcdSide(g, info, pointsLeft) {
     var stations = info.stations, english = info.english;
     var ink = new java.awt.Color(0x151515);
@@ -291,18 +341,18 @@ function paintLcdSide(g, info, pointsLeft) {
             g.setColor(color);
             g.fill(path);
         };
-        var red = new java.awt.Color(0xc92632);
+        var markerColor = new java.awt.Color(routeMarkerColor(info.color));
         var passedColor = new java.awt.Color(0xbfbfbf);
         if (moving || (info.current && index > 0)) {
             var greyTip = moving ? arrowTip : Math.round((centers[index - 1] + centers[index]) / 2);
             segment(bandLeft, greyTip, passedColor);
         }
         if (info.current) {
-            segment(index > 0 ? greyTip + gap : bandLeft, arrowTip, red);
+            segment(index > 0 ? greyTip + gap : bandLeft, arrowTip, markerColor);
             if (arrowTip < tipRight) segment(arrowTip + gap, tipRight, line);
         } else if (moving) {
             var chevronStart = arrowTip + 7, chevronEnd = chevronStart + 27;
-            segment(chevronStart, chevronEnd, red);
+            segment(chevronStart, chevronEnd, markerColor);
             segment(chevronEnd + 7, tipRight, line);
         } else {
             segment(bandLeft, tipRight, line);
