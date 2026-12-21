@@ -279,6 +279,8 @@ function routeReadStop(rawStop, depth) {
 
     var destinationProp = routeProp(rawStop, 'destinationName');
     var destinationName = destinationProp.ok ? routeText(destinationProp.value) : '';
+    var customDestinationProp = routeProp(rawStop, 'customDestination');
+    var customDestination = customDestinationProp.ok ? routeText(customDestinationProp.value) : '';
 
     var turnbackProp = routeProp(rawStop, 'turnbackPlatform');
     var turnbackKnown = false;
@@ -305,6 +307,7 @@ function routeReadStop(rawStop, depth) {
         routeId: routeId,
         distance: distance,
         destinationName: destinationName,
+        customDestination: customDestination,
         turnbackPlatform: turnback,
         turnbackKnown: turnbackKnown,
         routeNumber: routeNumber,
@@ -350,6 +353,7 @@ function routeCloneStop(stop, routeId, synthesized) {
         // the next route's coordinate system, so never reuse the old distance.
         distance: synthesized ? null : routeFiniteNumber(stop.distance),
         destinationName: synthesized ? '' : routeText(stop.destinationName),
+        customDestination: synthesized ? '' : routeText(stop.customDestination),
         turnbackPlatform: synthesized ? false : !!stop.turnbackPlatform,
         turnbackKnown: synthesized ? false : !!stop.turnbackKnown,
         routeNumber: synthesized ? null : (stop.routeNumber == null ? null : routeText(stop.routeNumber)),
@@ -477,6 +481,12 @@ function routeMetaFor(obs, routeId, stops, source) {
         routeMetaFillMissing(meta, 'routeName', stopMeta.routeName);
         routeMetaFillMissing(meta, 'destination', stopMeta.destination);
         routeMetaFillMissing(meta, 'color', stopMeta.color);
+        if (meta.destination === null) {
+            // The old prefetch accepted a connection when the route stops were
+            // valid even if destination metadata was not yet populated.
+            var endStop = stops.length ? stops[stops.length - 1] : null;
+            if (endStop && endStop.name) meta.destination = endStop.name;
+        }
     }
     return { meta: meta, conflicts: conflicts };
 }
@@ -754,19 +764,15 @@ function routeValidateConnection(transition, snapshot) {
     var first = stops[0];
     if (!first || !first.name) return false;
     if (!routeSameStation(first.name, terminal.stationName)) return false;
-    if (terminal.platformId && first.platformId && first.platformId !== terminal.platformId) return false;
     for (var i = 0; i < stops.length; i++) {
         var stop = stops[i];
         if (!stop || !stop.name) return false;
         if (stop.routeId && stop.routeId !== snapshot.routeId) return false;
     }
-    if (!routeMetadataReady(snapshot)) return false;
-    var last = stops[stops.length - 1];
-    if (!routeSameStation(last.name, snapshot.destination) &&
-        !(last.destinationName && routeSameStation(last.destinationName, snapshot.destination))) {
-        return false;
-    }
-    return true;
+    // Legacy compatibility: JCM can report the next route's first stop on a
+    // different platform ID at a shared boundary.  Station name and stop order
+    // are the connection evidence; do not block display on platform metadata.
+    return routeMetadataReady(snapshot);
 }
 
 function routeCandidateMatchesTerminal(snapshot, transition) {
@@ -776,7 +782,6 @@ function routeCandidateMatchesTerminal(snapshot, transition) {
     if (!first || !first.name) return false;
     if (!routeSameStation(first.name, terminal.stationName)) return false;
     if (first.routeId && first.routeId !== snapshot.routeId) return false;
-    if (terminal.platformId && first.platformId && first.platformId !== terminal.platformId) return false;
     return true;
 }
 
@@ -980,8 +985,10 @@ function routeCandidateFromAll(s, obs, transition) {
         var collectedStops = best.boundary.stops;
         var lastStop = collectedStops.length ? collectedStops[collectedStops.length - 1] : null;
         var lastStopName = lastStop ? lastStop.name : '';
-        var reachesDestination = !!(meta.meta.destination && lastStopName &&
-            routeSameStation(lastStopName, meta.meta.destination));
+        var reachesDestination = !!(meta.meta.destination &&
+            ((lastStopName && routeSameStation(lastStopName, meta.meta.destination)) ||
+             (lastStop && lastStop.customDestination &&
+              routeSameStation(lastStop.customDestination, meta.meta.destination))));
         var recentNames = [];
         for (var n = Math.max(0, collectedStops.length - 8); n < collectedStops.length; n++) {
             recentNames.push(collectedStops[n] ? collectedStops[n].name : '');
@@ -1117,8 +1124,6 @@ function routeCachePartialReason(transition, pending) {
     var first = stops[0];
     if (!first || !first.name) return 'first-stop-invalid';
     if (!routeSameStation(first.name, transition.terminal.stationName)) return 'first-station-mismatch';
-    if (transition.terminal.platformId && first.platformId &&
-        first.platformId !== transition.terminal.platformId) return 'first-platform-mismatch';
     for (var i = 0; i < stops.length; i++) {
         if (!stops[i] || !stops[i].name) return 'stop-name-missing';
         if (stops[i].routeId && stops[i].routeId !== snapshot.routeId) return 'mixed-route-stops';
@@ -1127,11 +1132,6 @@ function routeCachePartialReason(transition, pending) {
         if (typeof snapshot.routeNumber !== 'string') return 'route-number-missing';
         if (typeof snapshot.destination !== 'string' || !snapshot.destination.length) return 'destination-missing';
         if (typeof snapshot.color !== 'number') return 'color-missing';
-    }
-    var last = stops[stops.length - 1];
-    if (!routeSameStation(last.name, snapshot.destination) &&
-        !(last.destinationName && routeSameStation(last.destinationName, snapshot.destination))) {
-        return 'destination-last-stop-mismatch';
     }
     return 'valid';
 }
