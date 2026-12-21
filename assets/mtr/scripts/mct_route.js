@@ -1856,6 +1856,17 @@ function routeMergeActiveFromObservation(s, obs) {
             s.active.stops = routeCloneStops(obs.thisStops, s.active.routeId);
         }
     }
+    // Live current-route metadata (especially custom destinations) changes as
+    // MTR/JCM advances the platform index.  Update it only from getThisRoute*
+    // while the raw route ID matches; an empty/missing temporary value must not
+    // overwrite the last known destination.
+    if (obs.thisMeta) {
+        var liveMeta = routePairMeta(obs.thisMeta).meta;
+        if (liveMeta.routeNumber !== null) s.active.routeNumber = liveMeta.routeNumber;
+        if (liveMeta.routeName !== null) s.active.routeName = liveMeta.routeName;
+        if (liveMeta.destination !== null) s.active.destination = liveMeta.destination;
+        if (liveMeta.color !== null) s.active.color = liveMeta.color;
+    }
     var meta = routeMetaFor(obs, s.active.routeId, s.active.stops, 'THIS');
     if (s.active.routeNumber === null && meta.meta.routeNumber !== null) s.active.routeNumber = meta.meta.routeNumber;
     if (s.active.routeName === null && meta.meta.routeName !== null) s.active.routeName = meta.meta.routeName;
