@@ -857,21 +857,33 @@ function routeAnalyzeAllBoundary(all, index, terminal, fromRouteId) {
         collected.push(routeCloneStop(roundUp, nextId, false));
     }
     var truncated = false;
+    var truncatedReason = '';
+    var truncatedAt = -1;
+    var truncatedStopName = '';
+    var truncatedStopRouteId = '';
     var startIndex = index + 1;
     var skippedBoundaryDuplicate = false;
     for (var j = startIndex; j < all.length; j++) {
         var candidateStop = all[j];
         if (!candidateStop) {
             truncated = true;
+            truncatedReason = 'null-stop';
+            truncatedAt = j;
             break;
         }
         if (!candidateStop.routeId) {
             truncated = true;
+            truncatedReason = 'missing-route-id';
+            truncatedAt = j;
+            truncatedStopName = candidateStop.name || '';
             break;
         }
         if (candidateStop.routeId !== nextId) break;
         if (!candidateStop.name) {
             truncated = true;
+            truncatedReason = 'missing-name';
+            truncatedAt = j;
+            truncatedStopRouteId = candidateStop.routeId || '';
             break;
         }
         if (!includeRound && collected.length === 0 &&
@@ -897,6 +909,10 @@ function routeAnalyzeAllBoundary(all, index, terminal, fromRouteId) {
         nextId: nextId,
         stops: collected,
         truncated: truncated,
+        truncatedReason: truncatedReason,
+        truncatedAt: truncatedAt,
+        truncatedStopName: truncatedStopName,
+        truncatedStopRouteId: truncatedStopRouteId,
         sameRouteId: nextId === fromRouteId,
         explicitBoundary: includeRound || nextId !== fromRouteId
     };
@@ -959,10 +975,36 @@ function routeCandidateFromAll(s, obs, transition) {
     var meta = routeMetaFor(obs, nextId, best.boundary.stops, 'ALL');
     var snapshot = routeMakeSnapshot(nextId, best.boundary.stops, meta.meta);
     if (!routeCandidateMatchesTerminal(snapshot, transition)) return null;
+    var truncated = best.boundary.truncated;
+    if (truncated) {
+        var collectedStops = best.boundary.stops;
+        var lastStop = collectedStops.length ? collectedStops[collectedStops.length - 1] : null;
+        var lastStopName = lastStop ? lastStop.name : '';
+        var reachesDestination = !!(meta.meta.destination && lastStopName &&
+            routeSameStation(lastStopName, meta.meta.destination));
+        var recentNames = [];
+        for (var n = Math.max(0, collectedStops.length - 8); n < collectedStops.length; n++) {
+            recentNames.push(collectedStops[n] ? collectedStops[n].name : '');
+        }
+        routeLogOnce(s, 'all-tail:' + transition.id, 'all-tail-check', {
+            truncatedReason: best.boundary.truncatedReason,
+            truncatedAt: best.boundary.truncatedAt,
+            truncatedStopName: best.boundary.truncatedStopName,
+            truncatedStopRouteId: best.boundary.truncatedStopRouteId,
+            lastStopName: lastStopName,
+            snapshotDestination: meta.meta.destination,
+            reachesDestination: reachesDestination,
+            recentStopNames: recentNames.join(',')
+        });
+        // JCM ALL lists can contain unresolved/trailing routes after the target
+        // route's terminal stop.  If the collected sequence already ends at the
+        // known destination station, the target route itself is complete.
+        if (reachesDestination) truncated = false;
+    }
     return {
         snapshot: snapshot,
         source: 'ALL',
-        truncated: best.boundary.truncated,
+        truncated: truncated,
         sameRouteId: nextId === fromRouteId
     };
 }
