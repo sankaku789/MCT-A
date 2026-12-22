@@ -237,7 +237,8 @@ function routeCreate() {
             loggedReadyId: 0,
             loggedPartialId: 0,
             thisStopsAt: null,
-            thisStopsRouteId: ''
+            thisStopsRouteId: '',
+            routeReversed: null
         }
     };
 }
@@ -1759,6 +1760,7 @@ function routeCommitNextRoute(s, now) {
     s.progress.mapStartIndex = 0;
     s.progress.stopped = true;
     t.targetReversed = t.turnback ? !t.baseReversed : t.baseReversed;
+    s.observation.routeReversed = t.targetReversed;
     t.committed = true;
     t.committedAt = now;
     routeLogState(s, 'committed', {
@@ -1780,9 +1782,9 @@ function routeDetectDeparture(s, obs, now) {
         return false;
     }
     if (transition.directionHistoryReliable === false && transition.turnback === true &&
-        typeof transition.targetReversed === 'boolean' && typeof obs.reversed === 'boolean' &&
-        obs.reversed !== transition.targetReversed) {
-        transition.targetReversed = obs.reversed;
+        transition.targetReversed === false && obs.reversed === true) {
+        transition.targetReversed = true;
+        s.observation.routeReversed = true;
         routeLogState(s, 'turnback-direction-reconciled', {
             targetReversed: transition.targetReversed
         });
@@ -1882,6 +1884,7 @@ function routeFinishHandoff(s, snapshot, obs, now, reason) {
     s.progress.stopped = false;
     s.observation.sawPriorStop = false;
     s.observation.sawMotion = false;
+    if (reason !== 'next-route-confirmed') s.observation.routeReversed = null;
     routeReleaseTransition(s, reason, now, fromPhase);
 }
 
@@ -2137,6 +2140,7 @@ function routeEnterOutOfService(s, obs, now, reason) {
     s.observation.uncommittedRouteId = null;
     s.observation.uncommittedSince = null;
     s.observation.approachAbortSince = null;
+    s.observation.routeReversed = null;
     routeLogState(s, 'out-of-service', {
         transitionId: oldId,
         fromPhase: oldPhase,
@@ -2169,6 +2173,7 @@ function routeStartRunning(s, snapshot, obs, now) {
     s.observation.prevDeparted = false;
     s.observation.sawPriorStop = false;
     s.observation.sawMotion = false;
+    s.observation.routeReversed = null;
     routeLogState(s, 'running-started', {
         fromPhase: 'OUT_OF_SERVICE',
         toPhase: 'RUNNING',
@@ -2424,6 +2429,9 @@ function routeBuildView(s, obs) {
     var transition = s.transition;
     var outOfService = phase === 'OUT_OF_SERVICE' || !active;
     var known = s.observation ? s.observation.knownReversed : null;
+    if (s.observation && typeof s.observation.routeReversed === 'boolean') {
+        known = s.observation.routeReversed;
+    }
     var displayReversed = known === true;
     var targetReversed = typeof known === 'boolean' ? known : null;
 

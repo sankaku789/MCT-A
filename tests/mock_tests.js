@@ -1728,6 +1728,53 @@ test('T32', 'world reload at turnback terminal recovers when raw route ID leads 
     runCase(true);
 });
 
+// T33
+test('T33', 'stale isReversed during departure keeps the committed turnback direction', function () {
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, { turnbackAt: 3 });
+    const stopsB = makeStops(202, { destinationName: '富田|Tomida' });
+    const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allMode: 'roundUp' });
+    const v = scene.vehicle;
+    v.rawThisRouteId = '202';
+    v.rawNextRouteId = '303';
+    v.thisMeta = {
+        routeNumber: '普通|Local',
+        destination: '富田|Tomida',
+        routeName: ROUTES[101].routeName,
+        color: ROUTES[202].color
+    };
+    v.nextMeta = { routeNumber: null, destination: null, routeName: null, color: null };
+    v.lists.this.setItems(stopsA);
+    v.lists.next.setItems([]);
+    v.thisPlatformId = String(stopsA[3].platform.getId());
+    v.thisStationName = stopsA[3].name;
+    v.speed = 0;
+    v.rail = 3000;
+    v.dwell = 5;
+    v.reversed = false;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.targetReversed, true);
+    // Depart while JCM still reports the incoming direction for a few frames.
+    moving(v, 3010, 5, '次一|Next 1');
+    view = frame(env, state, v, 10);
+    assert.strictEqual(view.targetReversed, true);
+    view = frame(env, state, v, 20);
+    assert.strictEqual(view.targetReversed, true);
+    // Once JCM catches up with the new route, RUNNING keeps the new direction.
+    v.reversed = true;
+    v.lists.this.setItems(stopsB);
+    frame(env, state, v, 200);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
+});
+
 // T30
 test('T30', 'steady running skips next/all stop lists and throttles this-route snapshots', function () {
     const env = makeRouteContext();
