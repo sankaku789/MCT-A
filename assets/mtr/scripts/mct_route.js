@@ -237,8 +237,7 @@ function routeCreate() {
             loggedReadyId: 0,
             loggedPartialId: 0,
             thisStopsAt: null,
-            thisStopsRouteId: '',
-            routeReversed: null
+            thisStopsRouteId: ''
         }
     };
 }
@@ -1760,7 +1759,6 @@ function routeCommitNextRoute(s, now) {
     s.progress.mapStartIndex = 0;
     s.progress.stopped = true;
     t.targetReversed = t.turnback ? !t.baseReversed : t.baseReversed;
-    s.observation.routeReversed = t.targetReversed;
     t.committed = true;
     t.committedAt = now;
     routeLogState(s, 'committed', {
@@ -1772,6 +1770,17 @@ function routeCommitNextRoute(s, now) {
     return true;
 }
 
+function routeSyncCommittedDirection(s, obs) {
+    var transition = s.transition;
+    if (!transition || !transition.committed) return;
+    if (typeof transition.targetReversed !== 'boolean' || typeof obs.reversed !== 'boolean') return;
+    if (transition.targetReversed === obs.reversed) return;
+    transition.targetReversed = obs.reversed;
+    routeLogState(s, 'turnback-direction-reconciled', {
+        targetReversed: transition.targetReversed
+    });
+}
+
 function routeDetectDeparture(s, obs, now) {
     var transition = s.transition;
     if (!transition || transition.departed || !transition.arrived) return false;
@@ -1781,14 +1790,7 @@ function routeDetectDeparture(s, obs, now) {
         s.observation.departureSince = null;
         return false;
     }
-    if (transition.directionHistoryReliable === false && transition.turnback === true &&
-        transition.targetReversed === false && obs.reversed === true) {
-        transition.targetReversed = true;
-        s.observation.routeReversed = true;
-        routeLogState(s, 'turnback-direction-reconciled', {
-            targetReversed: transition.targetReversed
-        });
-    }
+    routeSyncCommittedDirection(s, obs);
     var movedAway = false;
     if (transition.terminal.distance !== null && obs.railProgress !== null) {
         movedAway = Math.abs(transition.terminal.distance - obs.railProgress) > ROUTE_CONFIG.departureMoveM;
@@ -1884,7 +1886,6 @@ function routeFinishHandoff(s, snapshot, obs, now, reason) {
     s.progress.stopped = false;
     s.observation.sawPriorStop = false;
     s.observation.sawMotion = false;
-    if (reason !== 'next-route-confirmed') s.observation.routeReversed = null;
     routeReleaseTransition(s, reason, now, fromPhase);
 }
 
@@ -2140,7 +2141,6 @@ function routeEnterOutOfService(s, obs, now, reason) {
     s.observation.uncommittedRouteId = null;
     s.observation.uncommittedSince = null;
     s.observation.approachAbortSince = null;
-    s.observation.routeReversed = null;
     routeLogState(s, 'out-of-service', {
         transitionId: oldId,
         fromPhase: oldPhase,
@@ -2173,7 +2173,6 @@ function routeStartRunning(s, snapshot, obs, now) {
     s.observation.prevDeparted = false;
     s.observation.sawPriorStop = false;
     s.observation.sawMotion = false;
-    s.observation.routeReversed = null;
     routeLogState(s, 'running-started', {
         fromPhase: 'OUT_OF_SERVICE',
         toPhase: 'RUNNING',
@@ -2322,8 +2321,8 @@ function routeStep(s, obs, now) {
     }
 
     if (s.phase === 'DEPARTING' && s.transition && s.transition.committed) {
-        // The committed view and direction are frozen until handoff or a
-        // confirmed conflicting route.
+        // Keep direction aligned with the live vehicle orientation while departing.
+        routeSyncCommittedDirection(s, obs);
         routeHandleDeparting(s, obs, now);
         return;
     }
@@ -2429,9 +2428,6 @@ function routeBuildView(s, obs) {
     var transition = s.transition;
     var outOfService = phase === 'OUT_OF_SERVICE' || !active;
     var known = s.observation ? s.observation.knownReversed : null;
-    if (s.observation && typeof s.observation.routeReversed === 'boolean') {
-        known = s.observation.routeReversed;
-    }
     var displayReversed = known === true;
     var targetReversed = typeof known === 'boolean' ? known : null;
 

@@ -1729,7 +1729,7 @@ test('T32', 'world reload at turnback terminal recovers when raw route ID leads 
 });
 
 // T33
-test('T33', 'stale isReversed during departure keeps the committed turnback direction', function () {
+test('T33', 'departure direction follows live isReversed once JCM updates', function () {
     const env = makeRouteContext();
     const state = env.ctx.routeCreate();
     const stopsA = makeStops(101, { turnbackAt: 3 });
@@ -1761,10 +1761,10 @@ test('T33', 'stale isReversed during departure keeps the committed turnback dire
     // Depart while JCM still reports the incoming direction for a few frames.
     moving(v, 3010, 5, '次一|Next 1');
     view = frame(env, state, v, 10);
-    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.targetReversed, false);
     view = frame(env, state, v, 20);
-    assert.strictEqual(view.targetReversed, true);
-    // Once JCM catches up with the new route, RUNNING keeps the new direction.
+    assert.strictEqual(view.targetReversed, false);
+    // Once JCM reports the reversed direction, the display follows it immediately.
     v.reversed = true;
     v.lists.this.setItems(stopsB);
     frame(env, state, v, 200);
