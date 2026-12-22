@@ -1156,26 +1156,25 @@ test('T22', 'same route ID reuse requires explicit connection evidence and event
 });
 
 // T23
-test('T23', 'reload while stopped after physical reversal does not guess turnback direction', function () {
+test('T23', 'reload while stopped commits next route and reconciles turnback direction on departure', function () {
     const env = makeRouteContext();
     const state = env.ctx.routeCreate();
     const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
     const v = scene.vehicle;
-    // Fresh state (as if F3+T reloaded) already stopped at the terminal after reversal.
+    // Fresh state (as if chunk reloaded) already stopped at the terminal after reversal.
     v.reversed = true;
     stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
     v.dwell = 5;
     frame(env, state, v, 10);
-    const view = frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
     assert.strictEqual(state.phase, 'TERMINAL');
     assert.strictEqual(state.transition.turnback, true);
-    assert.strictEqual(state.transition.baseReversed, null);
-    assert.strictEqual(state.transition.committed, false);
-    assert.strictEqual(state.active.routeId, '101');
-    assert.strictEqual(view.routeId, '101');
-    assert.strictEqual(view.targetReversed, true);
-    // Once the actual next route is continuous after departure, recover to
-    // RUNNING with the observed physical direction without guessing a flip.
+    assert.strictEqual(state.transition.baseReversed, true);
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.active.routeId, '202');
+    assert.strictEqual(view.routeId, '202');
+    // Provisional direction while stopped is corrected once departure direction is observable.
+    assert.strictEqual(view.targetReversed, false);
     v.rawThisRouteId = '202';
     v.lists.this.setItems(scene.stopsB);
     v.rawNextRouteId = '';
@@ -1183,10 +1182,10 @@ test('T23', 'reload while stopped after physical reversal does not guess turnbac
     v.lists.all.setItems([]);
     setMeta(v.thisMeta, 202);
     moving(v, 3010, 5, '次一|Next 1');
-    frame(env, state, v, 10);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
     frame(env, state, v, 200);
-    assert.strictEqual(state.phase, 'DEPARTING');
-    frame(env, state, v, 350);
     assert.strictEqual(state.phase, 'RUNNING');
     assert.strictEqual(state.active.routeId, '202');
     assert.strictEqual(state.transition, null);
@@ -1651,6 +1650,28 @@ test('T29', 'world-entry type fills from matching metadata and empty type never 
         assert.strictEqual(view.routeNumberRaw, ROUTES[101].routeNumber);
         assert.strictEqual(view.destinationRaw, ROUTES[101].destination);
     })();
+});
+
+// T31
+test('T31', 'chunk reload while stopped at turnback updates route, display and target direction immediately', function () {
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
+    const v = scene.vehicle;
+    v.reversed = false;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.active.routeId, '202');
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.routeNumberRaw, ROUTES[202].routeNumber);
+    assert.strictEqual(view.destinationRaw, ROUTES[202].destination);
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
+    assert.strictEqual(view.stopped, true);
 });
 
 // T30

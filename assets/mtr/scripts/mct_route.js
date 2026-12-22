@@ -1420,7 +1420,6 @@ function routeCreateTransition(s, terminal, obs, now, directArrived, beforePhase
     if (activeStop && activeStop.turnbackKnown) turnback = !!activeStop.turnbackPlatform;
     var historyReliable = !(directArrived && !routeHasDirectionHistory(s));
     var baseReversed = typeof obs.reversed === 'boolean' ? obs.reversed : null;
-    if (!historyReliable && turnback === true) baseReversed = null;
     var transition = {
         id: s.sequence,
         fromRouteId: s.active ? s.active.routeId : '',
@@ -1496,9 +1495,6 @@ function routeDetermineTurnback(s, obs, transition) {
     }
     if (value !== null) {
         transition.turnback = value;
-        if (transition.directionHistoryReliable === false && value === true) {
-            transition.baseReversed = null;
-        }
     }
     return value;
 }
@@ -1782,6 +1778,14 @@ function routeDetectDeparture(s, obs, now) {
     if (!moving) {
         s.observation.departureSince = null;
         return false;
+    }
+    if (transition.directionHistoryReliable === false && transition.turnback === true &&
+        typeof transition.targetReversed === 'boolean' && typeof obs.reversed === 'boolean' &&
+        obs.reversed !== transition.targetReversed) {
+        transition.targetReversed = obs.reversed;
+        routeLogState(s, 'turnback-direction-reconciled', {
+            targetReversed: transition.targetReversed
+        });
     }
     var movedAway = false;
     if (transition.terminal.distance !== null && obs.railProgress !== null) {
@@ -2340,6 +2344,9 @@ function routeStep(s, obs, now) {
         }
         if (!transition.committed) {
             routeDetermineTurnback(s, obs, transition);
+            if (transition.baseReversed === null && typeof obs.reversed === 'boolean') {
+                transition.baseReversed = obs.reversed;
+            }
             routePrefetchNextRoute(s, obs, now);
             routeDetermineTurnback(s, obs, transition);
             var terminalPosition = s.observation.lastPosition;
