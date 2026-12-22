@@ -1915,13 +1915,11 @@ function routeCanReleaseTransition(s, obs, transition) {
     return true;
 }
 
-function routeBuildSnapshotFromThis(obs, requireMetadata) {
-    var thisStops = routeEnsureThisStops(obs);
-    if (!thisStops || thisStops.length < 2) return null;
-    var routeId = obs.rawThisRouteId;
+function routeBuildSnapshotFromStopList(obs, routeId, stops, requireMetadata) {
+    if (!stops || stops.length < 2) return null;
     if (!routeId) {
-        for (var i = 0; i < thisStops.length; i++) {
-            var stop = thisStops[i];
+        for (var i = 0; i < stops.length; i++) {
+            var stop = stops[i];
             if (stop && stop.routeId) {
                 if (!routeId) routeId = stop.routeId;
                 else if (routeId !== stop.routeId) return null;
@@ -1929,7 +1927,6 @@ function routeBuildSnapshotFromThis(obs, requireMetadata) {
         }
     }
     if (!routeId) return null;
-    var stops = thisStops;
     for (var j = 0; j < stops.length; j++) {
         var item = stops[j];
         if (!item || !item.name) return null;
@@ -1940,6 +1937,60 @@ function routeBuildSnapshotFromThis(obs, requireMetadata) {
     var snapshot = routeMakeSnapshot(routeId, routeCloneStops(stops, routeId), meta.meta);
     if (requireMetadata && !routeMetadataReady(snapshot)) return null;
     return snapshot;
+}
+
+function routeBuildSnapshotFromThis(obs, requireMetadata) {
+    return routeBuildSnapshotFromStopList(obs, obs.rawThisRouteId,
+        routeEnsureThisStops(obs), requireMetadata);
+}
+
+function routeBuildStartSnapshot(obs) {
+    var snapshot = routeBuildSnapshotFromThis(obs, false);
+    if (snapshot) return snapshot;
+    // At a terminal/chunk reload JCM can advance rawThisRouteId to the outgoing
+    // route while getThisRouteStops still holds the incoming route.  Start from
+    // that lagging list so the normal arrival/turnback commit can take over.
+    var thisStops = routeEnsureThisStops(obs);
+    if (thisStops && thisStops.length >= 2) {
+        var routeId = '';
+        for (var i = 0; i < thisStops.length; i++) {
+            var stop = thisStops[i];
+            if (stop && stop.routeId) {
+                if (!routeId) routeId = stop.routeId;
+                else if (routeId !== stop.routeId) return null;
+            }
+        }
+        if (routeId && !(obs.rawThisRouteId && routeId === obs.rawThisRouteId)) {
+            var recovered = routeBuildSnapshotFromStopList(obs, routeId, thisStops, false);
+            if (recovered) return recovered;
+        }
+    }
+    // If the lagging list is unavailable at a stop, ALL can still provide the
+    // incoming terminal boundary stop so the normal next-route commit can run.
+    if (!obs.rawThisRouteId || obs.speed === null ||
+        Math.abs(obs.speed) > ROUTE_CONFIG.stopSpeedMs) return null;
+    if (!obs.thisPlatformId && !obs.thisStationName) return null;
+    var all = routeEnsureAllStops(obs);
+    if (!all || !all.length) return null;
+    var terminal = {
+        platformId: obs.thisPlatformId || '',
+        stationName: obs.thisStationName || ''
+    };
+    for (var k = 0; k < all.length; k++) {
+        var boundaryStop = all[k];
+        if (!boundaryStop || !boundaryStop.routeId) continue;
+        if (terminal.platformId) {
+            if (!boundaryStop.platformId || boundaryStop.platformId !== terminal.platformId) continue;
+        } else if (!terminal.stationName || !routeSameStation(boundaryStop.name, terminal.stationName)) {
+            continue;
+        }
+        var boundary = routeAnalyzeAllBoundary(all, k, terminal, boundaryStop.routeId);
+        if (!boundary || boundary.nextId !== obs.rawThisRouteId) continue;
+        var boundaryStops = [routeCloneStop(boundaryStop, boundaryStop.routeId, false)];
+        var boundaryMeta = routeMetaFor(obs, boundaryStop.routeId, boundaryStops, 'THIS');
+        return routeMakeSnapshot(boundaryStop.routeId, boundaryStops, boundaryMeta.meta);
+    }
+    return null;
 }
 
 function routeMergeActiveFromObservation(s, obs) {
@@ -2245,7 +2296,7 @@ function routeStep(s, obs, now) {
 
     if (s.phase === 'OUT_OF_SERVICE') {
         if (obs.onRoute === true) {
-            var startSnapshot = routeBuildSnapshotFromThis(obs, false);
+            var startSnapshot = routeBuildStartSnapshot(obs);
             if (startSnapshot) routeStartRunning(s, startSnapshot, obs, now);
         }
         return;
@@ -2253,7 +2304,7 @@ function routeStep(s, obs, now) {
 
     if (!s.active) {
         if (obs.onRoute === true) {
-            var recovered = routeBuildSnapshotFromThis(obs, false);
+            var recovered = routeBuildStartSnapshot(obs);
             if (recovered) routeStartRunning(s, recovered, obs, now);
         }
         return;

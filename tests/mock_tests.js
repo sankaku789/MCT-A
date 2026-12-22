@@ -1674,6 +1674,60 @@ test('T31', 'chunk reload while stopped at turnback updates route, display and t
     assert.strictEqual(view.stopped, true);
 });
 
+// T32
+test('T32', 'world reload at turnback terminal recovers when raw route ID leads lagging or empty this-route stops', function () {
+    function runCase(emptyThisStops) {
+        const env = makeRouteContext();
+        const state = env.ctx.routeCreate();
+        const stopsA = makeStops(101, { turnbackAt: 3 });
+        const customDestination = '富田|Tomida';
+        const stopsB = makeStops(202, { destinationName: customDestination });
+        stopsB.forEach(function (stop) {
+            stop.route = {
+                getId: function () { return '202'; },
+                getName: function () { return ROUTES[202].routeName; },
+                getColor: function () { return ROUTES[202].color; }
+            };
+        });
+        const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allMode: 'roundUp' });
+        const v = scene.vehicle;
+        v.rawThisRouteId = '202';
+        v.rawNextRouteId = '303';
+        v.thisMeta = {
+            routeNumber: '普通|Local',
+            destination: customDestination,
+            routeName: ROUTES[101].routeName,
+            color: ROUTES[202].color
+        };
+        v.nextMeta = { routeNumber: null, destination: null, routeName: null, color: null };
+        v.lists.this.setItems(emptyThisStops ? [] : stopsA);
+        v.lists.next.setItems([]);
+        v.thisPlatformId = String(stopsA[3].platform.getId());
+        v.thisStationName = stopsA[3].name;
+        v.speed = 0;
+        v.rail = 3000;
+        v.dwell = 5;
+        v.reversed = false;
+        const first = frame(env, state, v, 10);
+        assert.strictEqual(first.outOfService, false);
+        assert.strictEqual(first.phase, 'RUNNING');
+        const view = frame(env, state, v, 10);
+        assert.strictEqual(state.phase, 'TERMINAL');
+        assert.strictEqual(state.transition.committed, true);
+        assert.strictEqual(state.active.routeId, '202');
+        assert.strictEqual(view.routeId, '202');
+        assert.strictEqual(view.outOfService, false);
+        assert.strictEqual(view.routeNumberRaw, '普通|Local');
+        assert.strictEqual(view.destinationRaw, customDestination);
+        assert.strictEqual(view.targetReversed, true);
+        assert.strictEqual(view.displayReversed, true);
+        assert.strictEqual(view.stops.length, 4);
+        assert.strictEqual(view.stops[3].name, ROUTES[202].destination);
+    }
+    runCase(false);
+    runCase(true);
+});
+
 // T30
 test('T30', 'steady running skips next/all stop lists and throttles this-route snapshots', function () {
     const env = makeRouteContext();
