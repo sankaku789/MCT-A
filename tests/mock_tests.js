@@ -200,7 +200,7 @@ function makeVehicle() {
             all: new JList([])
         },
         throwOn: {},
-        calls: { nextStopIndex: 0 }
+        calls: { nextStopIndex: 0, thisStops: 0, nextStops: 0, allStops: 0 }
     };
 
     function invoke(name, fn) {
@@ -216,9 +216,9 @@ function makeVehicle() {
     v.getElapsedDwellTime = function () { return invoke('getElapsedDwellTime', function () { return v.dwell; }); };
     v.isReversed = function () { return invoke('isReversed', function () { return v.reversed; }); };
     v.getDepartureIndex = function () { return invoke('getDepartureIndex', function () { return v.departureIndex; }); };
-    v.getThisRouteStops = function () { return invoke('getThisRouteStops', function () { return v.lists.this; }); };
-    v.getNextRouteStops = function () { return invoke('getNextRouteStops', function () { return v.lists.next; }); };
-    v.getStops = function () { return invoke('getStops', function () { return v.lists.all; }); };
+    v.getThisRouteStops = function () { v.calls.thisStops++; return invoke('getThisRouteStops', function () { return v.lists.this; }); };
+    v.getNextRouteStops = function () { v.calls.nextStops++; return invoke('getNextRouteStops', function () { return v.lists.next; }); };
+    v.getStops = function () { v.calls.allStops++; return invoke('getStops', function () { return v.lists.all; }); };
     v.getNextStopIndex = function (stops) {
         v.calls.nextStopIndex++;
         if (stops !== v.lists.this && stops !== v.lists.next && stops !== v.lists.all) {
@@ -1651,6 +1651,35 @@ test('T29', 'world-entry type fills from matching metadata and empty type never 
         assert.strictEqual(view.routeNumberRaw, ROUTES[101].routeNumber);
         assert.strictEqual(view.destinationRaw, ROUTES[101].destination);
     })();
+});
+
+// T30
+test('T30', 'steady running skips next/all stop lists and throttles this-route snapshots', function () {
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp' });
+    const v = scene.vehicle;
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeId, '101');
+    const firstThis = v.calls.thisStops;
+    assert.strictEqual(firstThis, 1);
+    assert.strictEqual(v.calls.nextStops, 0);
+    assert.strictEqual(v.calls.allStops, 0);
+    // Repeated running frames reuse the active snapshot instead of fetching all lists.
+    for (let i = 0; i < 5; i++) frame(env, state, v, 20);
+    assert.strictEqual(v.calls.thisStops, firstThis);
+    assert.strictEqual(v.calls.nextStops, 0);
+    assert.strictEqual(v.calls.allStops, 0);
+    // The current-route list is refreshed after the steady-running interval.
+    env.advance(500);
+    frame(env, state, v, 10);
+    assert.strictEqual(v.calls.thisStops, firstThis + 1);
+    // Approaching the terminal resumes full list observation for connection caching.
+    moving(v, 2950, 5, '終着駅|Terminal');
+    frame(env, state, v, 10);
+    assert.ok(v.calls.nextStops > 0);
+    assert.ok(v.calls.allStops > 0);
 });
 
 test('LOG', 'debug route logging records transitions with required fields and suppresses repeats', function () {

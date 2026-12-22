@@ -15,7 +15,8 @@ var ROUTE_CONFIG = {
     outOfServiceHoldMs: 600,
     changeHoldMs: 250,
     contradictionHoldMs: 300,
-    approachAbortHoldMs: 1000
+    approachAbortHoldMs: 1000,
+    runningStopsRefreshMs: 500
 };
 
 function routeText(value) {
@@ -234,7 +235,9 @@ function routeCreate() {
             lastErrorKey: '',
             logKeys: {},
             loggedReadyId: 0,
-            loggedPartialId: 0
+            loggedPartialId: 0,
+            thisStopsAt: null,
+            thisStopsRouteId: ''
         }
     };
 }
@@ -545,7 +548,7 @@ function routeReadList(vehicle, methodName, obs) {
     return { ok: true, stops: snap };
 }
 
-function routeReadVehicleData(vehicle) {
+function routeReadVehicleData(vehicle, state, now) {
     var obs = {
         now: Date.now(),
         errors: [],
@@ -576,9 +579,18 @@ function routeReadVehicleData(vehicle) {
         allStops: null,
         thisStopsOk: false,
         nextStopsOk: false,
-        allStopsOk: false
+        allStopsOk: false,
+        thisStopsLoaded: false,
+        nextStopsLoaded: false,
+        allStopsLoaded: false,
+        vehicle: vehicle,
+        state: null,
+        now: 0
     };
     if (!vehicle) return obs;
+    obs.now = typeof now === 'number' ? now : obs.now;
+    obs.state = state || null;
+    obs.vehicle = vehicle;
 
     var onRouteCall = routeSafeCall(vehicle, 'isOnRoute');
     if (!onRouteCall.ok && !onRouteCall.missing && onRouteCall.error) obs.errors.push({ api: 'isOnRoute', type: onRouteCall.error });
@@ -701,16 +713,53 @@ function routeReadVehicleData(vehicle) {
         }
     }
 
-    var thisList = routeReadList(vehicle, 'getThisRouteStops', obs);
-    obs.thisStopsOk = thisList.ok;
-    obs.thisStops = thisList.stops;
-    var nextList = routeReadList(vehicle, 'getNextRouteStops', obs);
-    obs.nextStopsOk = nextList.ok;
-    obs.nextStops = nextList.stops;
-    var allList = routeReadList(vehicle, 'getStops', obs);
-    obs.allStopsOk = allList.ok;
-    obs.allStops = allList.stops;
     return obs;
+}
+
+// Stop lists are loaded lazily: next/all lists are needed only for approach,
+// terminal and departure decisions. In steady RUNNING, this-route snapshots
+// are refreshed at a bounded interval instead of every frame.
+function routeEnsureThisStops(obs, force) {
+    if (!obs) return null;
+    if (obs.thisStopsLoaded) return obs.thisStops;
+    var s = obs.state;
+    if (!force && s && s.phase === 'RUNNING' && !s.transition && s.observation) {
+        var lastAt = s.observation.thisStopsAt;
+        if (typeof lastAt === 'number' && lastAt >= 0 &&
+            obs.now - lastAt < ROUTE_CONFIG.runningStopsRefreshMs &&
+            s.observation.thisStopsRouteId === obs.rawThisRouteId) {
+            return null;
+        }
+    }
+    obs.thisStopsLoaded = true;
+    var list = routeReadList(obs.vehicle, 'getThisRouteStops', obs);
+    obs.thisStopsOk = list.ok;
+    obs.thisStops = list.stops;
+    if (s && s.observation) {
+        s.observation.thisStopsAt = obs.now;
+        s.observation.thisStopsRouteId = obs.rawThisRouteId;
+    }
+    return obs.thisStops;
+}
+
+function routeEnsureNextStops(obs) {
+    if (!obs) return null;
+    if (obs.nextStopsLoaded) return obs.nextStops;
+    obs.nextStopsLoaded = true;
+    var list = routeReadList(obs.vehicle, 'getNextRouteStops', obs);
+    obs.nextStopsOk = list.ok;
+    obs.nextStops = list.stops;
+    return obs.nextStops;
+}
+
+function routeEnsureAllStops(obs) {
+    if (!obs) return null;
+    if (obs.allStopsLoaded) return obs.allStops;
+    obs.allStopsLoaded = true;
+    var list = routeReadList(obs.vehicle, 'getStops', obs);
+    obs.allStopsOk = list.ok;
+    obs.allStops = list.stops;
+    return obs.allStops;
 }
 
 function routeUpdateObservation(s, obs) {
@@ -791,8 +840,8 @@ function routeCandidateMatchesTerminal(snapshot, transition) {
 }
 
 function routeCandidateFromNext(obs, transition) {
-    if (!obs.nextStops || !obs.nextStops.length) return null;
-    var stops = obs.nextStops;
+    var stops = routeEnsureNextStops(obs);
+    if (!stops || !stops.length) return null;
     var target = '';
     for (var i = 0; i < stops.length; i++) {
         var stop = stops[i];
@@ -835,9 +884,9 @@ function routeCandidateFromLoop(s, obs, transition) {
 
 function routeCandidateFromThis(obs, transition) {
     if (!obs.rawThisRouteId || obs.rawThisRouteId === transition.fromRouteId) return null;
-    if (!obs.thisStops || !obs.thisStops.length) return null;
+    var stops = routeEnsureThisStops(obs);
+    if (!stops || !stops.length) return null;
     var target = obs.rawThisRouteId;
-    var stops = obs.thisStops;
     for (var i = 0; i < stops.length; i++) {
         var stop = stops[i];
         if (!stop) return null;
@@ -946,8 +995,8 @@ function routeAnalyzeAllBoundary(all, index, terminal, fromRouteId) {
 }
 
 function routeCandidateFromAll(s, obs, transition) {
-    if (!obs.allStops || !obs.allStops.length || !s.active) return null;
-    var all = obs.allStops;
+    var all = routeEnsureAllStops(obs);
+    if (!all || !all.length || !s.active) return null;
     var activeStops = s.active.stops || [];
     var fromRouteId = transition.fromRouteId;
     var terminal = transition.terminal;
@@ -1425,10 +1474,11 @@ function routeDetermineTurnback(s, obs, transition) {
     if (activeStop && activeStop.turnbackKnown) {
         value = !!activeStop.turnbackPlatform;
     }
-    if (value === null && obs.allStops && obs.allStops.length) {
+    var allStops = value === null ? routeEnsureAllStops(obs) : null;
+    if (value === null && allStops && allStops.length) {
         var found = [];
-        for (var i = 0; i < obs.allStops.length; i++) {
-            var stop = obs.allStops[i];
+        for (var i = 0; i < allStops.length; i++) {
+            var stop = allStops[i];
             if (!stop || !stop.turnbackKnown) continue;
             if (transition.terminal.routeId && stop.routeId && stop.routeId !== transition.terminal.routeId) continue;
             if (transition.terminal.platformId && stop.platformId !== transition.terminal.platformId) continue;
@@ -1853,7 +1903,8 @@ function routeCanReleaseTransition(s, obs, transition) {
     if (!obs.rawThisRouteId || obs.rawThisRouteId !== s.active.routeId) return false;
     if (typeof obs.reversed !== 'boolean') return false;
     if (typeof transition.targetReversed !== 'boolean' || obs.reversed !== transition.targetReversed) return false;
-    if (!routeStopsPrefixMatches(s.active.stops, obs.thisStops)) return false;
+    var thisStops = routeEnsureThisStops(obs);
+    if (!routeStopsPrefixMatches(s.active.stops, thisStops)) return false;
     if (transition.fromRouteId === s.active.routeId) {
         if (!routeHasProgressBeyondTerminal(s.active, obs)) return false;
     }
@@ -1861,11 +1912,12 @@ function routeCanReleaseTransition(s, obs, transition) {
 }
 
 function routeBuildSnapshotFromThis(obs, requireMetadata) {
-    if (!obs.thisStops || obs.thisStops.length < 2) return null;
+    var thisStops = routeEnsureThisStops(obs);
+    if (!thisStops || thisStops.length < 2) return null;
     var routeId = obs.rawThisRouteId;
     if (!routeId) {
-        for (var i = 0; i < obs.thisStops.length; i++) {
-            var stop = obs.thisStops[i];
+        for (var i = 0; i < thisStops.length; i++) {
+            var stop = thisStops[i];
             if (stop && stop.routeId) {
                 if (!routeId) routeId = stop.routeId;
                 else if (routeId !== stop.routeId) return null;
@@ -1873,7 +1925,7 @@ function routeBuildSnapshotFromThis(obs, requireMetadata) {
         }
     }
     if (!routeId) return null;
-    var stops = obs.thisStops;
+    var stops = thisStops;
     for (var j = 0; j < stops.length; j++) {
         var item = stops[j];
         if (!item || !item.name) return null;
@@ -1889,16 +1941,19 @@ function routeBuildSnapshotFromThis(obs, requireMetadata) {
 function routeMergeActiveFromObservation(s, obs) {
     if (!s.active) return;
     var rawMatches = !!obs.rawThisRouteId && obs.rawThisRouteId === s.active.routeId;
-    if (rawMatches && obs.thisStops && obs.thisStops.length >= 2) {
-        var valid = true;
-        for (var i = 0; i < obs.thisStops.length; i++) {
-            var stop = obs.thisStops[i];
-            if (!stop || !stop.name) { valid = false; break; }
-            if (stop.routeId && stop.routeId !== s.active.routeId) { valid = false; break; }
-        }
-        if (valid && routeStopsCompatible(s.active.stops, obs.thisStops) &&
-            obs.thisStops.length >= s.active.stops.length) {
-            s.active.stops = routeCloneStops(obs.thisStops, s.active.routeId);
+    if (rawMatches) {
+        var thisStops = routeEnsureThisStops(obs);
+        if (thisStops && thisStops.length >= 2) {
+            var valid = true;
+            for (var i = 0; i < thisStops.length; i++) {
+                var stop = thisStops[i];
+                if (!stop || !stop.name) { valid = false; break; }
+                if (stop.routeId && stop.routeId !== s.active.routeId) { valid = false; break; }
+            }
+            if (valid && routeStopsCompatible(s.active.stops, thisStops) &&
+                thisStops.length >= s.active.stops.length) {
+                s.active.stops = routeCloneStops(thisStops, s.active.routeId);
+            }
         }
     }
     // Live current-route metadata (especially custom destinations) changes as
@@ -1997,9 +2052,11 @@ function routeIsOutOfServiceEvidence(s, obs) {
         if (obs.thisRouteIdKnown && !obs.rawThisRouteId &&
             obs.nextRouteIdKnown && !obs.rawNextRouteId &&
             obs.thisPlatformKnown && !obs.thisPlatformId &&
-            obs.thisStationKnown && !obs.thisStationName &&
-            obs.thisStopsOk && (!obs.thisStops || obs.thisStops.length === 0)) {
-            return true;
+            obs.thisStationKnown && !obs.thisStationName) {
+            routeEnsureThisStops(obs, true);
+            if (obs.thisStopsOk && (!obs.thisStops || obs.thisStops.length === 0)) {
+                return true;
+            }
         }
     }
     return false;
@@ -2134,8 +2191,9 @@ function routeDepartingHoldReason(s, obs, transition) {
     if (!obs.rawThisRouteId || obs.rawThisRouteId !== s.active.routeId) return 'raw-route-mismatch';
     if (typeof obs.reversed !== 'boolean') return 'reversed-unknown';
     if (transition.targetReversed !== null && obs.reversed !== transition.targetReversed) return 'direction-not-settled';
-    if (!obs.thisStops || obs.thisStops.length < 2) return 'this-stops-missing';
-    if (!routeStopsPrefixMatches(s.active.stops, obs.thisStops)) return 'this-stops-mismatch';
+    var thisStops = routeEnsureThisStops(obs);
+    if (!thisStops || thisStops.length < 2) return 'this-stops-missing';
+    if (!routeStopsPrefixMatches(s.active.stops, thisStops)) return 'this-stops-mismatch';
     if (transition.fromRouteId === s.active.routeId && !routeHasProgressBeyondTerminal(s.active, obs)) {
         return 'same-route-progress-unconfirmed';
     }
@@ -2364,7 +2422,7 @@ function routeUpdate(state, vehicle) {
     if (!state) state = routeCreate();
     try {
         var now = Date.now();
-        var obs = routeReadVehicleData(vehicle);
+        var obs = routeReadVehicleData(vehicle, state, now);
         routeUpdateObservation(state, obs);
         routeStep(state, obs, now);
         return routeBuildView(state, obs);
