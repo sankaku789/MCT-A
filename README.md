@@ -92,12 +92,15 @@ assets/mtr/
 - 横長の前照灯・尾灯は `headlight_glow` / `taillight_glow`、丸形前照灯は `projector_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
 - 詳細なパーツ構成や描画条件は、各車両の `properties_mct_a_*.json` と OBJ/MTL を参照してください。
 
-スクリプトの構文確認:
+スクリプトの構文確認と模擬テスト:
 
 ```bash
 for f in assets/mtr/scripts/*.js; do node --check "$f" || exit 1; done
+node tests/mock_tests.js
 git diff --check
 ```
+
+`tests/mock_tests.js` は Node.js 上で JCM API を模擬し、T01〜T29 の連続フレーム検証（スナップショット独立、ALL復元、到着コミット、発車後の引渡し、折返し、再読み込み、異常系、LCD/LED契約）を行います。ゲーム内の実機検証は別途必要です。
 
 ## ライセンス・クレジット
 

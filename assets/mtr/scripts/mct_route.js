@@ -430,7 +430,12 @@ function routePairMeta(pair) {
 function routeMetaFillMissing(meta, key, value) {
     if (value === null || typeof value === 'undefined') return;
     if (key === 'destination' && typeof value === 'string' && value.length === 0) return;
-    if (meta[key] === null || typeof meta[key] === 'undefined') meta[key] = value;
+    var current = meta[key];
+    if (current === null || typeof current === 'undefined' ||
+        (typeof current === 'string' && current.length === 0 &&
+         typeof value === 'string' && value.length > 0)) {
+        meta[key] = value;
+    }
 }
 
 function routeMetaMatchesStopSignature(meta, stopMeta) {
@@ -1882,8 +1887,9 @@ function routeBuildSnapshotFromThis(obs, requireMetadata) {
 }
 
 function routeMergeActiveFromObservation(s, obs) {
-    if (!s.active || !obs.rawThisRouteId || obs.rawThisRouteId !== s.active.routeId) return;
-    if (obs.thisStops && obs.thisStops.length >= 2) {
+    if (!s.active) return;
+    var rawMatches = !!obs.rawThisRouteId && obs.rawThisRouteId === s.active.routeId;
+    if (rawMatches && obs.thisStops && obs.thisStops.length >= 2) {
         var valid = true;
         for (var i = 0; i < obs.thisStops.length; i++) {
             var stop = obs.thisStops[i];
@@ -1898,19 +1904,21 @@ function routeMergeActiveFromObservation(s, obs) {
     // Live current-route metadata (especially custom destinations) changes as
     // MTR/JCM advances the platform index.  Update it only from getThisRoute*
     // while the raw route ID matches; an empty/missing temporary value must not
-    // overwrite the last known destination.
-    if (obs.thisMeta) {
+    // overwrite the last known destination, route number or route name.
+    if (rawMatches && obs.thisMeta) {
         var liveMeta = routePairMeta(obs.thisMeta).meta;
-        if (liveMeta.routeNumber !== null) s.active.routeNumber = liveMeta.routeNumber;
-        if (liveMeta.routeName !== null) s.active.routeName = liveMeta.routeName;
+        if (liveMeta.routeNumber) s.active.routeNumber = liveMeta.routeNumber;
+        if (liveMeta.routeName) s.active.routeName = liveMeta.routeName;
         if (liveMeta.destination !== null) s.active.destination = liveMeta.destination;
         if (liveMeta.color !== null) s.active.color = liveMeta.color;
     }
+    // Before JCM has synced the raw route ID, the observed stop metadata can
+    // still complete a missing route number when it matches this stop list.
     var meta = routeMetaFor(obs, s.active.routeId, s.active.stops, 'THIS');
-    if (s.active.routeNumber === null && meta.meta.routeNumber !== null) s.active.routeNumber = meta.meta.routeNumber;
-    if (s.active.routeName === null && meta.meta.routeName !== null) s.active.routeName = meta.meta.routeName;
-    if (s.active.destination === null && meta.meta.destination !== null) s.active.destination = meta.meta.destination;
-    if (s.active.color === null && meta.meta.color !== null) s.active.color = meta.meta.color;
+    routeMetaFillMissing(s.active, 'routeNumber', meta.meta.routeNumber);
+    routeMetaFillMissing(s.active, 'routeName', meta.meta.routeName);
+    routeMetaFillMissing(s.active, 'destination', meta.meta.destination);
+    routeMetaFillMissing(s.active, 'color', meta.meta.color);
 }
 
 function routeShouldStartApproach(s, obs, position) {
