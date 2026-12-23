@@ -558,7 +558,11 @@ test('T07', 'ALL fallback restores the next route when NEXT is empty or throws',
         v.lists.next.setItems([]);
         driveToApproach(env, state, scene);
         assert.strictEqual(state.phase, 'APPROACHING');
-        assert.notStrictEqual(state.pending.status, 'READY');
+        // The ALL candidate is found during approach but must not commit
+        // before arrival; its route number may still be missing at this
+        // point and is filled after the terminal meta flip below.
+        assert.strictEqual(state.transition.committed, false);
+        assert.strictEqual(state.pending.snapshot.routeId, '202');
         // Terminal: raw this route flips to the outgoing connection while the
         // JCM wrapper's this-route list is still the old route.
         v.rawThisRouteId = '202';
@@ -1729,7 +1733,7 @@ test('T32', 'world reload at turnback terminal recovers when raw route ID leads 
 });
 
 // T33
-test('T33', 'departure direction follows live isReversed once JCM updates', function () {
+test('T33', 'departure keeps committed turnback direction while isReversed lags, then releases on JCM update', function () {
     const env = makeRouteContext();
     const state = env.ctx.routeCreate();
     const stopsA = makeStops(101, { turnbackAt: 3 });
@@ -1759,11 +1763,14 @@ test('T33', 'departure direction follows live isReversed once JCM updates', func
     assert.strictEqual(view.routeId, '202');
     assert.strictEqual(view.targetReversed, true);
     // Depart while JCM still reports the incoming direction for a few frames.
+    // The committed turnback direction must not revert to the lagging value;
+    // the this-route stops still lag on the incoming route here.
     moving(v, 3010, 5, '次一|Next 1');
     view = frame(env, state, v, 10);
-    assert.strictEqual(view.targetReversed, false);
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
     view = frame(env, state, v, 20);
-    assert.strictEqual(view.targetReversed, false);
+    assert.strictEqual(view.targetReversed, true);
     // Once JCM reports the reversed direction, the display follows it immediately.
     v.reversed = true;
     v.lists.this.setItems(stopsB);
@@ -1843,6 +1850,141 @@ test('LOG', 'debug route logging records transitions with required fields and su
             assert.ok(text.indexOf(needle) >= 0, 'missing log field ' + needle);
         });
     assert.ok(text.indexOf('fromPhase=') >= 0 && text.indexOf('toPhase=') >= 0);
+});
+
+// T34
+test('T34', 'reload stopped at turnback terminal commits on platform evidence alone', function () {
+    // Chunk reload while dwelling at the turnback terminal: station name not
+    // synced yet, dwell counters zero, and railProgress uses another origin
+    // than stop distances.  Arrival must still be recognized from the
+    // confirmed stop at the terminal platform.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
+    const v = scene.vehicle;
+    stopAt(v, scene.stopsA[3], 0, 9999, { nextStation: '' });
+    v.thisStationName = '';
+    v.dwell = 0;
+    v.door = 0;
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.routeNumberRaw, ROUTES[202].routeNumber);
+    assert.strictEqual(view.targetReversed, true);
+});
+
+// T35
+test('T35', 'reload turnback commits before next route number arrives, then fills type', function () {
+    // At reload the outgoing route number is not exposed yet (nextMeta
+    // number null, raw next ID blank, SimplifiedRoute has no number API).
+    // The turnback commit must not stall on that; the type fills in once
+    // ExtraData catches up, tolerating single-part stop route names.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsB = makeStops(202, { turnbackAt: 3 });
+    stopsB.forEach(function (stop) {
+        stop.route = {
+            getId: function () { return '202'; },
+            getName: function () { return '次線'; },
+            getColor: function () { return ROUTES[202].color; }
+        };
+    });
+    const scene = makeScene({ stopsB: stopsB, allMode: 'none', turnbackA: true });
+    const v = scene.vehicle;
+    v.rawNextRouteId = '';
+    v.nextMeta.routeNumber = null;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.destinationRaw, ROUTES[202].destination);
+    // ExtraData catches up: this route becomes 202 with its number/name.
+    v.rawThisRouteId = '202';
+    v.rawNextRouteId = '303';
+    setMeta(v.thisMeta, 202);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(view.routeNumberRaw, ROUTES[202].routeNumber);
+});
+
+// T36
+test('T36', 'reload stopped at origin adopts service even when onRoute is false', function () {
+    // At the origin platform railProgress equals the route default position,
+    // so JCM reports isOnRoute=false.  The type must still be adopted.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({});
+    const v = scene.vehicle;
+    v.onRoute = false;
+    stopAt(v, scene.stopsA[0], 0, 0, { nextStation: '中間|Middle' });
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.outOfService, false);
+    assert.strictEqual(view.routeNumberRaw, ROUTES[101].routeNumber);
+});
+
+// T37
+test('T37', 'turnback flag falls back to pending next-route first stop', function () {
+    // Active terminal stop lost its turnback flag (synthesized boundary) and
+    // ALL stops are unavailable; the pending candidate's first stop (same
+    // physical platform) still carries the flag.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    delete stopsA[3].turnbackPlatform;
+    const stopsB = makeStops(202, { turnbackAt: 0 });
+    const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allMode: 'none' });
+    const v = scene.vehicle;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.transition.turnback, true);
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.targetReversed, true);
+});
+
+// T38
+test('T38', 'reload turnback flips during dwell from stop sequence even when JCM flag reads false', function () {
+    // Real-game shape: at reload the stops-data turnback flag at the terminal
+    // reads false, yet the outgoing route goes back to the station the train
+    // arrived from.  Direction must flip while still stopped, and departure
+    // release must tolerate a shorter JCM this-route list.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const stopsB = makeStops(202, {
+        names: ['終着駅|Terminal', '手前|Before', '中間|Middle', '始発|Origin'],
+        platforms: ['1013', '1012', '1011', '1010']
+    });
+    const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allMode: 'none' });
+    const v = scene.vehicle;
+    stopAt(v, stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    v.reversed = false;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.transition.turnback, true);
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
+    // Departure: JCM flips isReversed and its this-route list is shorter
+    // than the committed snapshot; release must still complete.
+    v.reversed = true;
+    v.rawThisRouteId = '202';
+    v.lists.this.setItems(stopsB.slice(0, 2));
+    moving(v, 3010, 5, '手前|Before');
+    frame(env, state, v, 10);
+    frame(env, state, v, 200);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.displayReversed, true);
 });
 
 let failed = 0;

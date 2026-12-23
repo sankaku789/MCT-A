@@ -443,13 +443,27 @@ function routeMetaFillMissing(meta, key, value) {
 
 function routeMetaMatchesStopSignature(meta, stopMeta) {
     if (!meta || !stopMeta) return false;
-    if (meta.routeName === null || stopMeta.routeName === null) return false;
+    // ExtraData names and SimplifiedRoute names may differ only in language
+    // parts ('Name|EN' vs 'Name'), and the ExtraData destination may be a
+    // custom destination that legitimately differs from the stops'
+    // destinationName.  Compare names tolerantly and do not treat a
+    // destination mismatch as a conflict when the name already matches.
     var metaName = routeText(meta.routeName);
     var stopName = routeText(stopMeta.routeName);
-    if (!metaName || !stopName || metaName !== stopName) return false;
-    if (meta.color === null || stopMeta.color === null || meta.color !== stopMeta.color) return false;
-    if (meta.destination !== null && stopMeta.destination !== null &&
-        !routeSameStation(meta.destination, stopMeta.destination)) return false;
+    var nameMatch = false;
+    if (metaName && stopName) {
+        if (!routeSameStation(metaName, stopName)) return false;
+        nameMatch = true;
+    }
+    var colorKnown = meta.color !== null && stopMeta.color !== null;
+    if (colorKnown && meta.color !== stopMeta.color) return false;
+    if (nameMatch) return true;
+    // Route name unavailable on one side: require color agreement, plus
+    // destination agreement when both destinations are known.
+    if (!colorKnown) return false;
+    if (meta.destination !== null && stopMeta.destination !== null) {
+        return routeSameStation(meta.destination, stopMeta.destination);
+    }
     return true;
 }
 
@@ -500,8 +514,12 @@ function routeMetaFor(obs, routeId, stops, source) {
 }
 
 function routeMetadataReady(snapshot) {
+    // Route number is deliberately not required: stop routes (SimplifiedRoute)
+    // expose no number API, so after a chunk/world reload the number may only
+    // arrive later through ExtraData.  Blocking a turnback commit on it left
+    // the previous route displayed for the whole next run; the number is
+    // filled into the active snapshot by routeMergeActiveFromObservation.
     return !!snapshot &&
-        typeof snapshot.routeNumber === 'string' &&
         typeof snapshot.destination === 'string' && snapshot.destination.length > 0 &&
         typeof snapshot.color === 'number' && isFinite(snapshot.color);
 }
@@ -1200,7 +1218,6 @@ function routeCachePartialReason(transition, pending) {
         if (stops[i].routeId && stops[i].routeId !== snapshot.routeId) return 'mixed-route-stops';
     }
     if (!routeMetadataReady(snapshot)) {
-        if (typeof snapshot.routeNumber !== 'string') return 'route-number-missing';
         if (typeof snapshot.destination !== 'string' || !snapshot.destination.length) return 'destination-missing';
         if (typeof snapshot.color !== 'number') return 'color-missing';
     }
@@ -1465,8 +1482,33 @@ function routeCreateTransition(s, terminal, obs, now, directArrived, beforePhase
     return transition;
 }
 
+// JCM's per-stop turnback flag depends on the vehicle path captured when
+// stop data was requested, so after a reload it can read false at a genuine
+// turnback terminal.  The stop sequence is timing-independent evidence:
+// when the outgoing route's second stop is the station the train arrived
+// from, it is going back the way it came.
+function routeTurnbackFromStopSequence(s, transition) {
+    if (!s.active || !s.pending || !s.pending.snapshot) return null;
+    var stops = s.active.stops;
+    var index = transition.terminal.stopIndex;
+    if (!stops || index <= 0 || index >= stops.length) return null;
+    var previous = stops[index - 1];
+    var pendingStops = s.pending.snapshot.stops;
+    if (!previous || !previous.name || !pendingStops || pendingStops.length < 2) return null;
+    var first = pendingStops[0];
+    var second = pendingStops[1];
+    if (!first || !second || !first.name || !second.name) return null;
+    if (!routeSameStation(first.name, transition.terminal.stationName)) return null;
+    return routeSameStation(second.name, previous.name);
+}
+
 function routeDetermineTurnback(s, obs, transition) {
     if (!transition) return null;
+    if (transition.turnback === true) return true;
+    if (routeTurnbackFromStopSequence(s, transition) === true) {
+        transition.turnback = true;
+        return true;
+    }
     if (transition.turnback !== null) return transition.turnback;
     var value = null;
     var activeStop = s.active && s.active.stops && s.active.stops[transition.terminal.stopIndex];
@@ -1491,6 +1533,19 @@ function routeDetermineTurnback(s, obs, transition) {
                 if (found[j] !== first) same = false;
             }
             if (same) value = first;
+        }
+    }
+    if (value === null && s.pending && s.pending.snapshot && s.pending.snapshot.stops &&
+        s.pending.snapshot.stops.length) {
+        // The prefetch candidate's first stop is the same physical platform.
+        // Its turnback flag can decide when the active terminal stop was
+        // synthesized (flag discarded) and ALL stops are unavailable.
+        var pendingFirst = s.pending.snapshot.stops[0];
+        if (pendingFirst && pendingFirst.turnbackKnown &&
+            routeSameStation(pendingFirst.name, transition.terminal.stationName) &&
+            (!transition.terminal.platformId || !pendingFirst.platformId ||
+             pendingFirst.platformId === transition.terminal.platformId)) {
+            value = !!pendingFirst.turnbackPlatform;
         }
     }
     if (value !== null) {
@@ -1689,6 +1744,12 @@ function routeIsArrivalEvidence(s, obs, terminal, position) {
     // When JCM stop distances and railProgress use different offsets, require
     // multiple independent location signals instead of trusting one alone.
     if (platformMatch && stationMatch) return true;
+    // Reload while stopped at the terminal: a confirmed stop at the terminal
+    // index (derived from the platform or rail position) plus a matching
+    // platform/station observation is two independent signals even when
+    // dwell counters and the other name source are not populated yet.
+    if (position && position.stopped && position.stoppedIndex === terminal.stopIndex &&
+        (platformMatch || stationMatch)) return true;
     return false;
 }
 
@@ -1775,6 +1836,17 @@ function routeSyncCommittedDirection(s, obs) {
     if (!transition || !transition.committed) return;
     if (typeof transition.targetReversed !== 'boolean' || typeof obs.reversed !== 'boolean') return;
     if (transition.targetReversed === obs.reversed) return;
+    // JCM isReversed lags the internal route switch around departure, so
+    // following it immediately would undo a correct turnback flip (the
+    // display reverts as soon as the train departs).  Only reconcile once
+    // the observed this-route data proves JCM has actually switched to the
+    // committed route; then the live value is the new route's direction
+    // and also corrects a provisional target captured at reload.
+    if (!obs.rawThisRouteId || !s.active || obs.rawThisRouteId !== s.active.routeId) return;
+    var thisStops = routeEnsureThisStops(obs);
+    if (!routeStopsPrefixMatches(s.active.stops, thisStops)) return;
+    if (transition.fromRouteId === s.active.routeId &&
+        !routeHasProgressBeyondTerminal(s.active, obs)) return;
     transition.targetReversed = obs.reversed;
     routeLogState(s, 'turnback-direction-reconciled', {
         targetReversed: transition.targetReversed
@@ -1840,9 +1912,12 @@ function routeFindProgressIndex(snapshot, obs, hint) {
 }
 
 function routeStopsPrefixMatches(activeStops, observedStops) {
-    if (!activeStops || !observedStops || observedStops.length < 2) return false;
-    if (observedStops.length !== activeStops.length) return false;
-    for (var i = 0; i < activeStops.length; i++) {
+    if (!activeStops || !observedStops || observedStops.length < 2 || activeStops.length < 2) return false;
+    // JCM this-route lists and ALL-derived snapshots can legitimately differ
+    // in total length (truncated tails, remaining-stop lists).  Confirmation
+    // only needs the overlapping prefix to agree stop by stop.
+    var count = Math.min(activeStops.length, observedStops.length);
+    for (var i = 0; i < count; i++) {
         var a = activeStops[i], b = observedStops[i];
         if (!a || !b) return false;
         if (!b.routeId || b.routeId !== a.routeId) return false;
@@ -2181,6 +2256,22 @@ function routeStartRunning(s, snapshot, obs, now) {
     });
 }
 
+// JCM isOnRoute is false while railProgress sits at the route's default
+// position, which is exactly where a vehicle stands at its origin platform
+// after a world/chunk reload.  Adopting the start snapshot then (raw route
+// ID matches and the vehicle is stopped at the first stop) keeps the
+// service type visible instead of an OUT_OF_SERVICE curtain for that stop.
+function routeOriginStartSnapshot(s, obs) {
+    if (!obs || obs.onRoute !== false || !obs.rawThisRouteId) return null;
+    if (obs.speed === null || Math.abs(obs.speed) > ROUTE_CONFIG.stopSpeedMs) return null;
+    var snapshot = routeBuildStartSnapshot(obs);
+    if (!snapshot || snapshot.routeId !== obs.rawThisRouteId || !snapshot.stops.length) return null;
+    var first = snapshot.stops[0];
+    var atFirst = (obs.thisPlatformId && first.platformId && obs.thisPlatformId === first.platformId) ||
+        (obs.thisStationName && routeSameStation(obs.thisStationName, first.name));
+    return atFirst ? snapshot : null;
+}
+
 function routeTryContradictionRecovery(s, obs, now) {
     var transition = s.transition;
     if (!transition || !transition.committed || s.phase !== 'DEPARTING') return false;
@@ -2302,6 +2393,9 @@ function routeStep(s, obs, now) {
         if (obs.onRoute === true) {
             var startSnapshot = routeBuildStartSnapshot(obs);
             if (startSnapshot) routeStartRunning(s, startSnapshot, obs, now);
+        } else {
+            var originSnapshot = routeOriginStartSnapshot(s, obs);
+            if (originSnapshot) routeStartRunning(s, originSnapshot, obs, now);
         }
         return;
     }
@@ -2310,6 +2404,9 @@ function routeStep(s, obs, now) {
         if (obs.onRoute === true) {
             var recovered = routeBuildStartSnapshot(obs);
             if (recovered) routeStartRunning(s, recovered, obs, now);
+        } else {
+            var recoveredOrigin = routeOriginStartSnapshot(s, obs);
+            if (recoveredOrigin) routeStartRunning(s, recoveredOrigin, obs, now);
         }
         return;
     }
@@ -2367,6 +2464,7 @@ function routeStep(s, obs, now) {
                     doorOpening: obs.doorOpening
                 });
                 routePrefetchNextRoute(s, obs, now);
+                routeDetermineTurnback(s, obs, arrivedTransition);
                 routeCommitNextRoute(s, now);
                 return;
             }
