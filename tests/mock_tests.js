@@ -127,7 +127,7 @@ function makeStops(routeId, options) {
         let platform = platformObject(platforms[i]);
         if (options.platformNullAt === i) platform = null;
         let stopRoute = route;
-        if (options.routeNullAt === i) stopRoute = null;
+        if (options.routeNullAt === i || options.routeNullAll) stopRoute = null;
         let distance = options.distances ? options.distances[i] : i * 1000;
         if (options.distanceNullAt === i || distance < 0) distance = null;
         let destinationName = options.strippedRouteMeta ? '' :
@@ -215,6 +215,7 @@ function makeVehicle() {
     v.isDoorOpening = function () { return invoke('isDoorOpening', function () { return v.opening; }); };
     v.getElapsedDwellTime = function () { return invoke('getElapsedDwellTime', function () { return v.dwell; }); };
     v.isReversed = function () { return invoke('isReversed', function () { return v.reversed; }); };
+    v.isStopsDataFullyFetched = function () { return invoke('isStopsDataFullyFetched', function () { return v.stopsFullyFetched; }); };
     v.getDepartureIndex = function () { return invoke('getDepartureIndex', function () { return v.departureIndex; }); };
     v.getThisRouteStops = function () { v.calls.thisStops++; return invoke('getThisRouteStops', function () { return v.lists.this; }); };
     v.getNextRouteStops = function () { v.calls.nextStops++; return invoke('getNextRouteStops', function () { return v.lists.next; }); };
@@ -487,7 +488,6 @@ test('T05', 'turnback commits next route and target direction once in one frame'
     assert.strictEqual(state.transition.committed, true);
     assert.strictEqual(state.transition.committedAt, state.transition.committedAt);
     assert.strictEqual(view2.targetReversed, true);
-
 
 });
 
@@ -1480,7 +1480,6 @@ test('T27', 'MCT-A entrypoint has no seat include/functions and common lifecycle
     assert.strictEqual(state.carNumbers[0].closed, true);
     assert.strictEqual(state.carNumbers[1].closed, true);
 
-
 });
 
 // T28
@@ -1985,6 +1984,676 @@ test('T38', 'reload turnback flips during dwell from stop sequence even when JCM
     view = frame(env, state, v, 10);
     assert.strictEqual(state.phase, 'RUNNING');
     assert.strictEqual(view.displayReversed, true);
+});
+
+// T39
+function withHiddenRoutes(env, hiddenIds) {
+    // Mirror MTR's client route set: Route.getId() values are what getHidden()
+    // is read from, and scripts reach them through MTRClientData.getInstance().
+    const routes = hiddenIds.map(function (id) {
+        return {
+            getId: function () { return id; },
+            getHidden: function () { return true; }
+        };
+    });
+    routes.push({ getId: function () { return '999'; }, getHidden: function () { return false; } });
+    env.ctx.MTRClientData = {
+        getInstance: function () {
+            return {
+                routes: {
+                    iterator: function () {
+                        let index = 0;
+                        const list = routes.slice();
+                        return {
+                            hasNext: function () { return index < list.length; },
+                            next: function () { return list[index++]; }
+                        };
+                    }
+                }
+            };
+        }
+    };
+}
+
+test('T39', 'hidden next route ends the service instead of starting a normal run', function () {
+    // MTR hands over the next route at the terminal.  When that route has
+    // "Hide Route" set it must be switched to exactly like any other next route
+    // but end in OUT_OF_SERVICE (回送) rather than a normal RUNNING service.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
+    const v = scene.vehicle;
+    withHiddenRoutes(env, ['202']);
+    v.reversed = false;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    // The hidden next route was committed, so the service ends immediately.
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(state.transition, null);
+    assert.strictEqual(view.outOfService, true);
+    assert.strictEqual(view.routeId, '');
+    // It must stay out of service while the hidden route is still selected.
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(view.outOfService, true);
+});
+
+test('T40', 'starting service on a hidden route stays out of service until it is released', function () {
+    // World entry / reload directly on a hidden route: the origin snapshot must
+    // not be adopted as a normal run.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp' });
+    const v = scene.vehicle;
+    withHiddenRoutes(env, ['101']);
+    v.onRoute = true;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(view.outOfService, true);
+    // Once MTR hands over a visible route the normal start path takes over.
+    withHiddenRoutes(env, []);
+    reassignCurrentRoute(v, '202', scene.stopsB, '', []);
+    frame(env, state, v, 10);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.outOfService, false);
+});
+
+test('T41', 'a hidden handover does not block a later return to the previous route', function () {
+    // Loop operation: 101 (visible) -> 202 (hidden) -> 101 again.  Once JCM
+    // reports the hidden route, the handover is over, so returning to 101 must
+    // start a normal service again.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
+    const v = scene.vehicle;
+    withHiddenRoutes(env, ['202']);
+    v.reversed = false;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    // JCM now reports the hidden route itself: the handover is finished.
+    v.rawThisRouteId = '202';
+    v.lists.this.setItems(scene.stopsB);
+    frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    // MTR then hands the original route back with its flag cleared.
+    withHiddenRoutes(env, []);
+    reassignCurrentRoute(v, '101', scene.stopsA, '202', scene.stopsB);
+    v.speed = 0;
+    v.rail = 0;
+    v.thisPlatformId = '1010';
+    v.thisStationName = '始発|Origin';
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeId, '101');
+    assert.strictEqual(view.outOfService, false);
+});
+
+test('T42', 'hidden next route ends the service even when its stop data is empty', function () {
+    // Real MTR removes a hidden route from SimplifiedRoute.addToList(), so
+    // here JCM exposes no next-route stops or metadata for it.  (In other
+    // JCM states a hidden route's stops can exist with every stop route
+    // null instead; T47 covers that shape.)  The handover must be detected
+    // from the raw next route id instead of waiting for a commit that can
+    // never become ready.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const scene = makeScene({ stopsA: stopsA, stopsB: [], allMode: 'none' });
+    const v = scene.vehicle;
+    // MTR reports the hidden route as next, but nothing else about it.
+    v.rawNextRouteId = '202';
+    v.lists.next.setItems([]);
+    v.lists.all.setItems([]);
+    withHiddenRoutes(env, ['202']);
+    v.reversed = false;
+    stopAt(v, stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(view.outOfService, true);
+    assert.strictEqual(view.routeId, '');
+});
+
+test('T43', 'turnback from stop sequence tolerates a skip-only station before the previous stop', function () {
+    // Incoming stops skip a station that the outgoing local route serves
+    // first: Terminal -> SkipOnly -> Before -> ...  The outgoing second stop
+    // is not the incoming previous stop, but the sequence still runs back
+    // along the incoming stops, so the LCD direction must flip.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const stopsB = makeStops(202, {
+        names: ['終着駅|Terminal', '途中|SkipOnly', '手前|Before', '始発|Origin'],
+        platforms: ['1013', '2029', '1012', '1010']
+    });
+    const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allMode: 'none' });
+    const v = scene.vehicle;
+    v.reversed = false;
+    stopAt(v, stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.transition.turnback, true);
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
+});
+
+test('T44', 'reliable turnback direction is not undone by lagging isReversed at departure', function () {
+    // Normal (non-reload) turnback: the direction captured during the
+    // approach is trustworthy.  At departure JCM can switch the raw route
+    // id and this-route stops before isReversed flips; that lagging value
+    // must not overwrite the committed target or release the transition.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
+    const v = scene.vehicle;
+    driveToApproach(env, state, scene);
+    let view = arriveAtTerminal(env, state, scene);
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.transition.baseReversed, false);
+    assert.strictEqual(view.targetReversed, true);
+    // Departure with JCM route data already switched but isReversed lagging.
+    v.rawThisRouteId = '202';
+    v.lists.this.setItems(scene.stopsB);
+    v.rawNextRouteId = '303';
+    setMeta(v.thisMeta, 202);
+    moving(v, 3010, 5, '次一|Next 1');
+    frame(env, state, v, 10);
+    view = frame(env, state, v, 200);
+    assert.strictEqual(state.transition.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
+    assert.notStrictEqual(state.phase, 'RUNNING');
+    // Once isReversed catches up the handoff releases with the same direction.
+    v.reversed = true;
+    frame(env, state, v, 200);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.displayReversed, true);
+    assert.strictEqual(view.targetReversed, true);
+});
+
+test('T45', 'provisional reload direction reconciles despite platform and route-id gaps in this stops', function () {
+    // Reload after JCM already flipped: the captured base is post-flip, so
+    // the provisional target is wrong and must be corrected from the live
+    // value at departure.  The observed this-route list may report a
+    // different first platform and a missing stop route id; station order
+    // alone must be enough to confirm the switch.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp', turnbackA: true });
+    const v = scene.vehicle;
+    v.reversed = true;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(view.targetReversed, false);
+    const observedB = makeStops(202, {
+        platforms: ['9999', '2021', '2022', '2030'],
+        routeNullAt: 0
+    });
+    v.rawThisRouteId = '202';
+    v.lists.this.setItems(observedB);
+    v.rawNextRouteId = '';
+    v.lists.next.setItems([]);
+    v.lists.all.setItems([]);
+    setMeta(v.thisMeta, 202);
+    moving(v, 3010, 5, '次一|Next 1');
+    frame(env, state, v, 10);
+    frame(env, state, v, 200);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.displayReversed, true);
+    assert.strictEqual(view.targetReversed, true);
+});
+
+test('T46', 'chunk-load type fills from client route data while VehicleExtraData is empty', function () {
+    // After a chunk load the client VehicleExtraData copy can stay empty
+    // until the next stop-index sync: no raw route id, no this/next meta,
+    // and SimplifiedRoute stops carry no route number.  The client route
+    // set already synced to this client exposes the number per route id,
+    // so the type must be visible from the first frames instead of staying
+    // blank until the next station.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({});
+    const v = scene.vehicle;
+    scene.stopsA.forEach(function (stop) { stop.route.getNumber = undefined; });
+    v.rawThisRouteId = '';
+    v.rawNextRouteId = '';
+    v.thisMeta = { routeNumber: null, destination: null, routeName: null, color: null };
+    v.nextMeta = { routeNumber: null, destination: null, routeName: null, color: null };
+    const clientRoutes = [{
+        getId: function () { return '101'; },
+        getHidden: function () { return false; },
+        getRouteNumber: function () { return ROUTES[101].routeNumber; }
+    }, {
+        getId: function () { return '202'; },
+        getHidden: function () { return false; },
+        getRouteNumber: function () { return ROUTES[202].routeNumber; }
+    }];
+    env.ctx.MTRClientData = {
+        getInstance: function () {
+            return {
+                routes: {
+                    iterator: function () {
+                        let index = 0;
+                        const list = clientRoutes.slice();
+                        return {
+                            hasNext: function () { return index < list.length; },
+                            next: function () { return list[index++]; }
+                        };
+                    }
+                }
+            };
+        }
+    };
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeNumberRaw, ROUTES[101].routeNumber);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(view.routeNumberRaw, ROUTES[101].routeNumber);
+    // A temporary empty ExtraData number must not erase the filled type.
+    v.thisMeta.routeNumber = '';
+    view = frame(env, state, v, 10);
+    assert.strictEqual(view.routeNumberRaw, ROUTES[101].routeNumber);
+});
+
+test('T47', 'hidden next route with stops present but route null ends service instead of running', function () {
+    // Real JCM shape for a hidden route: the stop list exists and platforms
+    // are fetched, but every stop's route is null.  The verdict needs the
+    // sustain window, so the commit may momentarily proceed; departure
+    // must still end in OUT_OF_SERVICE instead of a normal run.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsB = makeStops(202, { routeNullAll: true });
+    const scene = makeScene({ stopsB: stopsB, allMode: 'none' });
+    const v = scene.vehicle;
+    v.stopsFullyFetched = true;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    let view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(view.routeId, '202');
+    // Staying stopped past the sustain window alone does not switch yet;
+    // the handoff gate at departure applies the settled verdict.
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    v.rawThisRouteId = '202';
+    v.lists.this.setItems(stopsB);
+    v.rawNextRouteId = '';
+    v.lists.next.setItems([]);
+    setMeta(v.thisMeta, 202);
+    moving(v, 3010, 5, '次一|Next 1');
+    frame(env, state, v, 10);
+    frame(env, state, v, 200);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(view.outOfService, true);
+});
+
+test('T48', 'depot exit on a hidden route stays out of service until a visible route is handed over', function () {
+    // 出庫: the vehicle starts on a hidden depot-exit route.  Its stops are
+    // fetched with platforms but every stop route is null, so the route
+    // must never be adopted as a normal service.  When MTR hands over the
+    // visible service route, adoption proceeds normally.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const hiddenStops = makeStops(101, { routeNullAll: true });
+    const scene = makeScene({ stopsA: stopsA, allMode: 'none' });
+    const v = scene.vehicle;
+    v.lists.this.setItems(hiddenStops);
+    v.lists.next.setItems([]);
+    v.lists.all.setItems([]);
+    v.rawThisRouteId = '901';
+    v.rawNextRouteId = '101';
+    v.stopsFullyFetched = true;
+    moving(v, 100, 5, '始発|Origin');
+    frame(env, state, v, 10);
+    frame(env, state, v, 10);
+    frame(env, state, v, 1200);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    // Handover to the visible service route.
+    v.rawThisRouteId = '101';
+    v.rawNextRouteId = '202';
+    v.lists.this.setItems(stopsA);
+    v.lists.next.setItems(scene.stopsB);
+    setMeta(v.thisMeta, 101);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeId, '101');
+    assert.strictEqual(view.outOfService, false);
+});
+
+test('T49', 'running route re-evaluates to out of service when its stops carry no route', function () {
+    // A hidden route adopted before the verdict settled (or handed over
+    // while already running) must still end the service once the stop
+    // data sustain confirms it, instead of running forever.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp' });
+    const v = scene.vehicle;
+    startRoute(env, state, v);
+    assert.strictEqual(state.phase, 'RUNNING');
+    const hiddenStops = makeStops(202, { routeNullAll: true });
+    v.stopsFullyFetched = true;
+    v.rawThisRouteId = '202';
+    v.rawNextRouteId = '';
+    v.lists.this.setItems(hiddenStops);
+    v.lists.next.setItems([]);
+    v.lists.all.setItems([]);
+    setMeta(v.thisMeta, 202);
+    moving(v, 1500, 5, '中間|Middle');
+    frame(env, state, v, 10);
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(view.outOfService, true);
+});
+
+test('T50', 'visible route adopts even when client simplified routes are empty', function () {
+    // Absence from the client simplified-route set alone must never block
+    // a visible route: at chunk load that set can be empty while JCM stop
+    // data already carries the stop routes.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({});
+    const v = scene.vehicle;
+    scene.stopsA.forEach(function (stop) { stop.route.getNumber = undefined; });
+    v.thisMeta.routeNumber = null;
+    const emptySet = {
+        iterator: function () {
+            return {
+                hasNext: function () { return false; },
+                next: function () { return null; }
+            };
+        }
+    };
+    env.ctx.MTRClientData = {
+        getInstance: function () { return { routes: emptySet, simplifiedRoutes: emptySet }; }
+    };
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(view.routeId, '101');
+    assert.strictEqual(view.outOfService, false);
+});
+
+function makeKnownRoutesClientData(knownIds) {
+    function setOf(routes) {
+        return {
+            iterator: function () {
+                let index = 0;
+                const list = routes.slice();
+                return {
+                    hasNext: function () { return index < list.length; },
+                    next: function () { return list[index++]; }
+                };
+            }
+        };
+    }
+    return {
+        getInstance: function () {
+            return {
+                routes: setOf([]),
+                simplifiedRoutes: setOf(knownIds.map(function (id) {
+                    return { getId: function () { return id; } };
+                }))
+            };
+        }
+    };
+}
+
+test('T51', 'inbound route stops without platforms reach out of service via the weak tier', function () {
+    // Depot/inbound routes legitimately have stops without platforms and
+    // JCM may never report the fetch fully complete, so the strong tier
+    // stays unknown forever.  The weak tier (all stop routes null, route
+    // absent from the known simplified set) must settle it after the
+    // longer sustain window instead.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'roundUp' });
+    const v = scene.vehicle;
+    env.ctx.MTRClientData = makeKnownRoutesClientData(['101']);
+    startRoute(env, state, v);
+    assert.strictEqual(state.phase, 'RUNNING');
+    const weakStops = makeStops(202, { routeNullAll: true });
+    weakStops.forEach(function (stop) { stop.platform = null; });
+    v.stopsFullyFetched = false;
+    v.rawThisRouteId = '202';
+    v.rawNextRouteId = '';
+    v.lists.this.setItems(weakStops);
+    v.lists.next.setItems([]);
+    v.lists.all.setItems([]);
+    setMeta(v.thisMeta, 202);
+    moving(v, 1500, 5, '中間|Middle');
+    frame(env, state, v, 10);
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    assert.strictEqual(state.phase, 'RUNNING');
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+});
+
+test('T52', 'inbound handover with empty stop list ends service via the weak tier', function () {
+    // Inbound/depot routes can also expose no stop list at all on the
+    // client.  With the known simplified-route set present and the raw
+    // next route absent from it, the sustained weak verdict must end the
+    // service at the terminal instead of waiting for a commit that can
+    // never be built.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const scene = makeScene({ stopsA: stopsA, stopsB: [], allMode: 'none' });
+    const v = scene.vehicle;
+    env.ctx.MTRClientData = makeKnownRoutesClientData(['101']);
+    v.stopsFullyFetched = true;
+    stopAt(v, stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    frame(env, state, v, 1000);
+    frame(env, state, v, 1000);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    const view = frame(env, state, v, 1100);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(view.outOfService, true);
+});
+
+test('T53', 'JCM 2.2.5 hidden next route is detected from allStops despite getNextRouteStops NPE', function () {
+    // JCM 2.2.5 iterates allStops inside getNextRouteStops and dereferences
+    // stop.route; a hidden route stop (route == null) makes the call throw.
+    // Visibility must come from getStops() instead, where hidden stops keep
+    // route == null while visible stops carry their route id.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsB = makeStops(202, { routeNullAll: true });
+    const scene = makeScene({ stopsB: stopsB, allMode: 'roundUp' });
+    const v = scene.vehicle;
+    v.throwOn.getNextRouteStops = 'NullPointerException';
+    v.stopsFullyFetched = true;
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    frame(env, state, v, 600);
+    frame(env, state, v, 600);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    assert.strictEqual(view.outOfService, true);
+    assert.strictEqual(v.calls.nextStops, 1);
+});
+
+test('T54', 'visible next route still commits from allStops when JCM 2.2.5 getNextRouteStops throws', function () {
+    // A hidden route later in the same depot cycle makes getNextRouteStops
+    // throw even when the immediate next route is visible.  The visible
+    // connection must still be recovered from allStops.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const stopsB = makeStops(202, {});
+    const hiddenStops = makeStops(303, { routeNullAll: true });
+    const allItems = buildAll(stopsA, stopsB, 'roundUp').concat(hiddenStops.slice(1));
+    const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allItems: allItems });
+    const v = scene.vehicle;
+    v.throwOn.getNextRouteStops = 'NullPointerException';
+    v.stopsFullyFetched = true;
+    driveToApproach(env, state, scene);
+    const view = arriveAtTerminal(env, state, scene);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(v.calls.nextStops, 1);
+});
+
+test('T55', 'turnback after a hidden depot route is passed uses getNextRouteStops again and flips direction', function () {
+    // JCM 2.2.5 only throws from getNextRouteStops while scanning a hidden
+    // stop ahead of the next stop index.  Once the hidden depot-exit route
+    // is behind the vehicle, the API must be tried again; latching the
+    // failure would drop the NEXT candidate at the next turnback and can
+    // leave the committed direction unflipped.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    state.observation.nextStopsApiFailed = true;
+    const hiddenStops = makeStops(303, { routeNullAll: true, distances: [0, 1000, 2000, 2500] });
+    const stopsA = makeStops(101, { turnbackAt: 3 });
+    const stopsB = makeStops(202, {});
+    const allItems = hiddenStops.concat(buildAll(stopsA, stopsB, 'roundUp'));
+    const scene = makeScene({ stopsA: stopsA, stopsB: stopsB, allItems: allItems });
+    const v = scene.vehicle;
+    v.stopsFullyFetched = true;
+    v.reversed = false;
+    stopAt(v, stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    frame(env, state, v, 10);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'TERMINAL');
+    assert.strictEqual(state.transition.committed, true);
+    assert.strictEqual(state.pending.source, 'NEXT');
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.targetReversed, true);
+    assert.strictEqual(view.displayReversed, true);
+});
+
+test('T56', 'visible route adoption waits while getThisRouteStops still holds a hidden route stop list', function () {
+    // Hidden -> visible handover at a shared terminal: ExtraData already
+    // names the visible outgoing route, but JCM 2.2.5 getThisRouteStops()
+    // still returns the hidden incoming route's stops (route == null).
+    // Adopting them would start service with the wrong stops and the
+    // incoming direction before departure.  Wait for the visible stops.
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsB = makeStops(202, {});
+    const hiddenStops = makeStops(202, { routeNullAll: true });
+    hiddenStops.forEach(function (stop) {
+        stop.name = '回送|Deadhead ' + stop.name;
+        stop.platform = platformObject('H' + (stop.platform ? stop.platform.getId() : ''));
+    });
+    const allItems = hiddenStops.concat(stopsB);
+    const scene = makeScene({ stopsA: makeStops(101, {}), stopsB: stopsB, allItems: allItems });
+    const v = scene.vehicle;
+    v.rawThisRouteId = '202';
+    v.rawNextRouteId = '';
+    v.thisPlatformId = '';
+    v.thisStationName = '';
+    v.thisMeta.routeNumber = ROUTES[202].routeNumber;
+    v.thisMeta.destination = ROUTES[202].destination;
+    v.thisMeta.routeName = ROUTES[202].routeName;
+    v.thisMeta.color = ROUTES[202].color;
+    v.lists.this.setItems(hiddenStops);
+    v.lists.next.setItems([]);
+    v.stopsFullyFetched = true;
+    moving(v, 1500, 5, '次一|Next 1');
+    frame(env, state, v, 10);
+    frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    // Once JCM switches the this-route list to the visible route, the
+    // vehicle is adopted with the outgoing direction after departure.
+    v.lists.this.setItems(stopsB);
+    v.reversed = true;
+    stopAt(v, stopsB[0], 0, 1500, { nextStation: '次一|Next 1' });
+    v.dwell = 5;
+    let view = frame(env, state, v, 10);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(state.active.routeId, '202');
+    assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.displayReversed, true);
+});
+
+test('T57', 'start adoption waits out limited JCM stops data instead of adopting the next route', function () {
+    // JCM's limited StopsData has distance -1 and can map getThisRouteStops
+    // to the next route while the vehicle is still on the incoming route.
+    // Wait for the full stops response instead of starting service with
+    // the outgoing route (which loses the turnback transition/direction).
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const stopsA = makeStops(101, {});
+    const stopsB = makeStops(202, {});
+    const limitedB = makeStops(202, {});
+    limitedB.forEach(function (stop) { stop.distance = null; });
+    const limitedA = makeStops(101, {});
+    limitedA.forEach(function (stop) { stop.distance = null; });
+    const scene = makeScene({
+        stopsA: stopsA,
+        stopsB: stopsB,
+        allItems: limitedA.concat(limitedB)
+    });
+    const v = scene.vehicle;
+    v.stopsFullyFetched = false;
+    v.rawThisRouteId = '101';
+    v.rawNextRouteId = '202';
+    v.lists.this.setItems(limitedB);
+    v.lists.next.setItems([]);
+    frame(env, state, v, 10);
+    frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
+    assert.strictEqual(state.active, null);
+    // Full stops data arrives before the wait timeout: adopt the incoming route.
+    v.stopsFullyFetched = true;
+    v.lists.this.setItems(stopsA);
+    v.rawNextRouteId = '202';
+    v.lists.next.setItems(stopsB);
+    let view = frame(env, state, v, 10);
+    view = frame(env, state, v, 10);
+    assert.strictEqual(state.phase, 'RUNNING');
+    assert.strictEqual(state.active.routeId, '101');
+    assert.strictEqual(view.routeId, '101');
 });
 
 let failed = 0;

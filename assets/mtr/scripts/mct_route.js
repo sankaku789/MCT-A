@@ -16,7 +16,10 @@ var ROUTE_CONFIG = {
     changeHoldMs: 250,
     contradictionHoldMs: 300,
     approachAbortHoldMs: 1000,
-    runningStopsRefreshMs: 500
+    runningStopsRefreshMs: 500,
+    hiddenRouteRefreshMs: 1000,
+    weakHiddenRouteRefreshMs: 3000,
+    limitedStopsWaitMs: 1500
 };
 
 function routeText(value) {
@@ -32,6 +35,343 @@ function routeNormId(value) {
 
 function routeNormPlatform(value) {
     return routeNormId(value);
+}
+
+// MTR's "Hide Route" flag marks a route that must run as 回送.  Where a
+// full client route record is available its getHidden() flag is used
+// below, but MTR4 does not send that dataset in its periodic sync, so the
+// scan usually finds nothing; routeRouteVisibility() is the primary
+// verdict.  Route IDs are Java longs and Rhino hands them to scripts as
+// doubles, so an id can never be rebuilt from its string form
+// (mtr.routeIdMap rejects the rounded value).  IDs are therefore compared
+// as normalized strings on both sides, and the set is scanned at most
+// once per hiddenRouteRefreshMs so every car shares one lookup.
+var routeHiddenState = { ids: null, at: -1 };
+
+function routeReadHiddenRouteIds() {
+    if (typeof MTRClientData === 'undefined' || !MTRClientData) return null;
+    var routes;
+    try {
+        var data = MTRClientData.getInstance();
+        routes = data ? data.routes : null;
+    } catch (e) {
+        return null;
+    }
+    if (!routes) return null;
+    var ids = {};
+    try {
+        var iterator = routes.iterator();
+        while (iterator.hasNext()) {
+            var route = iterator.next();
+            if (!route) continue;
+            var hidden = routeSafeCall(route, 'getHidden');
+            if (!hidden.ok || hidden.value !== true) continue;
+            var id = routeSafeCall(route, 'getId');
+            if (!id.ok) continue;
+            var key = routeNormId(id.value);
+            if (key) ids[key] = true;
+        }
+    } catch (e) {
+        return null;
+    }
+    return ids;
+}
+
+// A failed read keeps the previous flags: a transient API error must not turn
+// a hidden route back into a normal service.
+function routeIsHidden(routeId, now) {
+    var key = routeNormId(routeId);
+    if (!key) return false;
+    if (typeof now !== 'number') now = Date.now();
+    var state = routeHiddenState;
+    if (!state.ids || now < state.at || now - state.at >= ROUTE_CONFIG.hiddenRouteRefreshMs) {
+        var ids = routeReadHiddenRouteIds();
+        if (ids) {
+            state.ids = ids;
+            state.at = now;
+        } else if (!state.ids) {
+            return false;
+        }
+    }
+    return !!state.ids[key];
+}
+
+// MTR4 never sends the full routes dataset in the periodic nearby-data
+// sync (only simplifiedRoutes), and hidden routes are excluded from both,
+// so the scan above usually finds nothing on a fresh client; route
+// records can still arrive through data-update packets.  The reliable
+// client-side signal is JCM's own stop data: JCM requests SimplifiedRoute
+// only through SimplifiedRoute.addToList(), which skips route.getHidden(),
+// so every stop of a hidden route keeps route == null while a visible
+// route's stops carry their route object.  Classify the RAW stops (before
+// cloning fills route ids) as:
+//   visible    - some stop carries this route id
+//   hidden     - stops are fetched (platforms present, JCM does not
+//                report the fetch incomplete) yet no stop carries any
+//                route at all
+//   hiddenWeak - no stop carries any route, but fetch completeness is
+//                doubtful (depot/inbound routes legitimately have stops
+//                without platforms, so this must not stay unknown forever)
+//   unknown    - anything else (list not loaded, stops of another route)
+// A hidden verdict additionally needs a sustain window, so a transient
+// sync gap cannot turn a visible service into 回送: the strong tier
+// needs hiddenRouteRefreshMs and two observations, the weak tier needs
+// weakHiddenRouteRefreshMs and three observations, and the weak tier
+// also accepts a loaded-but-empty stop list when the route id is absent
+// from the client's known simplified-route set.  Candidates are kept per
+// vehicle/route and cleared as soon as the route is seen.
+//
+// JCM 2.2.5 also changed getThisRouteStops()/getNextRouteStops() to use a
+// stop-index map into allStops.  getNextRouteStops() dereferences
+// stop.route on stops after the current one, so it throws NPE whenever a
+// hidden route (whose stop.route is null) occurs later in the depot cycle.
+// Visibility is therefore decided from getStops() (allStops) directly as
+// well: a non-empty route id present in allStops is visible, and a stop
+// with station/platform data but no route proves that hidden-route stops
+// are in the vehicle's depot path (any other route id from ExtraData is
+// then hidden rather than merely not synced yet).
+var routeKnownState = { ids: null, count: 0, at: -1 };
+
+function routeReadKnownRouteIds() {
+    if (typeof MTRClientData === 'undefined' || !MTRClientData) return null;
+    var known;
+    try {
+        var data = MTRClientData.getInstance();
+        known = data ? data.simplifiedRoutes : null;
+    } catch (e) {
+        return null;
+    }
+    if (!known || typeof known.iterator !== 'function') return null;
+    var ids = {};
+    var count = 0;
+    try {
+        var iterator = known.iterator();
+        while (iterator.hasNext()) {
+            var route = iterator.next();
+            if (!route) continue;
+            var id = routeSafeCall(route, 'getId');
+            if (!id.ok) continue;
+            var key = routeNormId(id.value);
+            if (key && !ids[key]) { ids[key] = true; count++; }
+        }
+    } catch (e) {
+        return null;
+    }
+    return { ids: ids, count: count };
+}
+
+function routeKnownRoutePresent(key, now) {
+    var state = routeKnownState;
+    if (!state.ids || now < state.at || now - state.at >= ROUTE_CONFIG.hiddenRouteRefreshMs) {
+        var read = routeReadKnownRouteIds();
+        if (read) {
+            state.ids = read.ids;
+            state.count = read.count;
+            state.at = now;
+        } else if (!state.ids) {
+            return null;
+        }
+    }
+    if (!state.ids || !state.count) return null;
+    return !!state.ids[key];
+}
+
+function routeAllStopsContainHiddenStop(allStops) {
+    if (!allStops || !allStops.length) return false;
+    for (var i = 0; i < allStops.length; i++) {
+        var stop = allStops[i];
+        if (!stop) continue;
+        if (!stop.routeId && (stop.platformId || stop.name)) return true;
+    }
+    return false;
+}
+
+// JCM 2.2.5 getNextRouteStops() scans allStops starting at its next-stop
+// index and dereferences stop.route on every stop it visits.  Only hidden
+// stops at or after that index can make it throw; hidden stops already
+// passed (for example the depot-exit route behind the current service)
+// do not.  Mirror the stop-index search (0.5 m overrun tolerance) so the
+// API is blocked only while a hidden stop is actually ahead.
+function routeAllStopsContainHiddenStopAhead(allStops, railProgress) {
+    if (!allStops || !allStops.length) return false;
+    var start = 0;
+    var firstDistance = allStops[0] ? allStops[0].distance : null;
+    if (typeof railProgress === 'number' && typeof firstDistance === 'number' && firstDistance >= 0) {
+        while (start < allStops.length) {
+            var stop = allStops[start];
+            var distance = stop ? stop.distance : null;
+            if (typeof distance !== 'number' || !(railProgress > distance + 0.5)) break;
+            start++;
+        }
+    } else {
+        // Without distances the JCM stop index cannot be reproduced; keep
+        // the conservative whole-list check.
+        start = 0;
+    }
+    for (var i = start; i < allStops.length; i++) {
+        var item = allStops[i];
+        if (!item) continue;
+        // Stop.route is null for both hidden routes and unresolved stops;
+        // only route-less stops are dereferenced in getNextRouteStops().
+        if (!item.routeId) return true;
+    }
+    return false;
+}
+
+function routeVisibilityFromAllStops(routeId, allStops, obs) {
+    var key = routeNormId(routeId);
+    if (!key || !allStops || !allStops.length) return 'unknown';
+    var sawHiddenStop = false;
+    for (var i = 0; i < allStops.length; i++) {
+        var stop = allStops[i];
+        if (!stop) continue;
+        if (stop.routeId) {
+            if (stop.routeId === key) return 'visible';
+            continue;
+        }
+        // JCM only knows a Stop's station/platform after the MTRData packet
+        // resolves them.  Before that every stop looks route-less, so do not
+        // treat unresolvable placeholders as evidence of a hidden route.
+        if (stop.platformId || stop.name) sawHiddenStop = true;
+    }
+    return sawHiddenStop ? 'hidden' : 'unknown';
+}
+
+function routeClassifyRouteVisibility(routeId, rawStops, obs) {
+    var key = routeNormId(routeId);
+    if (!key || !rawStops) return 'unknown';
+    if (!rawStops.length) return 'unknown';
+    var sawMatching = false;
+    var sawAnyRoute = false;
+    var sawPlatformMissing = false;
+    for (var i = 0; i < rawStops.length; i++) {
+        var stop = rawStops[i];
+        if (!stop) { sawPlatformMissing = true; continue; }
+        if (stop.routeId) {
+            sawAnyRoute = true;
+            if (stop.routeId === key) sawMatching = true;
+        }
+        if (!stop.platformId) sawPlatformMissing = true;
+    }
+    if (sawMatching) return 'visible';
+    if (sawAnyRoute) return 'unknown';
+    if (sawPlatformMissing || (obs && obs.stopsFullyFetched === false)) return 'hiddenWeak';
+    return 'hidden';
+}
+
+function routeRouteVisibility(s, obs, routeId, rawStops, kind, now) {
+    var key = routeNormId(routeId);
+    if (!key) return 'unknown';
+    if (typeof now !== 'number') now = obs && typeof obs.now === 'number' ? obs.now : Date.now();
+    if (routeIsHidden(key, now)) return 'hidden';
+    var verdict = routeClassifyRouteVisibility(key, rawStops, obs);
+    if (verdict !== 'visible' && obs) {
+        var allStops = obs.allStopsLoaded ? obs.allStops : (obs.vehicle ? routeEnsureAllStops(obs) : null);
+        var allVerdict = routeVisibilityFromAllStops(key, allStops, obs);
+        if (allVerdict === 'visible') verdict = 'visible';
+        else if (allVerdict === 'hidden') verdict = 'hidden';
+    }
+    if (!s || !s.observation) return (verdict === 'hidden' || verdict === 'hiddenWeak') ? 'candidate' : verdict;
+    if (!s.observation.hiddenCandidates) s.observation.hiddenCandidates = {};
+    // Hidden-ness is a property of the route, not of the observation
+    // direction: sustaining must continue across the next->this handover.
+    var candidateKey = key;
+    if (verdict === 'visible') {
+        delete s.observation.hiddenCandidates[candidateKey];
+        return 'visible';
+    }
+    var tier = null;
+    if (verdict === 'hidden') tier = 'strong';
+    else if (verdict === 'hiddenWeak') tier = 'weak';
+    else if (Array.isArray(rawStops) && rawStops.length === 0 && routeKnownRoutePresent(key, now) === false) tier = 'weak';
+    if (!tier) return 'unknown';
+    var candidate = s.observation.hiddenCandidates[candidateKey];
+    if (!candidate) {
+        candidate = {};
+        s.observation.hiddenCandidates[candidateKey] = candidate;
+        routeLogOnce(s, 'visibility-candidate:' + key, 'route-visibility-candidate', {
+            routeId: key,
+            tier: tier,
+            stopsFullyFetched: obs ? obs.stopsFullyFetched : null,
+            rawStopsCount: rawStops ? rawStops.length : -1,
+            knownRoutePresent: routeKnownRoutePresent(key, now)
+        });
+    }
+    var firstField = tier + 'First';
+    var countField = tier + 'Count';
+    if (typeof candidate[firstField] !== 'number') {
+        candidate[firstField] = now;
+        candidate[countField] = 0;
+    }
+    candidate[countField]++;
+    var sustainMs = tier === 'strong' ? ROUTE_CONFIG.hiddenRouteRefreshMs : ROUTE_CONFIG.weakHiddenRouteRefreshMs;
+    var needed = tier === 'strong' ? 2 : 3;
+    if (now - candidate[firstField] >= sustainMs && candidate[countField] >= needed) return 'hidden';
+    return 'candidate';
+}
+
+function routeIsHiddenVerdict(s, obs, routeId, rawStops, kind, now) {
+    return routeRouteVisibility(s, obs, routeId, rawStops, kind, now) === 'hidden';
+}
+
+// Route numbers are stripped from SimplifiedRoute and normally arrive only
+// through VehicleExtraData, whose client copy can stay empty after a chunk
+// load until the next stop-index sync.  The client route set read above
+// carries the same routes the server synced to this client, so where those
+// objects expose a route number it can fill the gap immediately. Route
+// IDs are matched as normalized strings for the same reason as hidden IDs,
+// and the set is scanned on the same bounded cadence.  A route object
+// without a number getter simply contributes nothing.
+var routeClientNumberState = { numbers: null, at: -1 };
+
+function routeReadClientRouteNumbers() {
+    if (typeof MTRClientData === 'undefined' || !MTRClientData) return null;
+    var routes;
+    try {
+        var data = MTRClientData.getInstance();
+        routes = data ? data.routes : null;
+    } catch (e) {
+        return null;
+    }
+    if (!routes) return null;
+    var numbers = {};
+    try {
+        var iterator = typeof routes.iterator === 'function' ? routes.iterator() : null;
+        var list = iterator ? null : routes;
+        var index = 0;
+        while (iterator ? iterator.hasNext() : index < list.length) {
+            var route = iterator ? iterator.next() : list[index++];
+            if (!route) continue;
+            var id = routeSafeCall(route, 'getId');
+            if (!id.ok) continue;
+            var key = routeNormId(id.value);
+            if (!key) continue;
+            var number = routeSafeCall(route, 'getRouteNumber');
+            if (!number.ok) number = routeSafeCall(route, 'getNumber');
+            if (!number.ok || number.value == null) continue;
+            numbers[key] = routeText(number.value);
+        }
+    } catch (e) {
+        return null;
+    }
+    return numbers;
+}
+
+function routeClientRouteNumber(routeId, now) {
+    var key = routeNormId(routeId);
+    if (!key) return null;
+    if (typeof now !== 'number') now = Date.now();
+    var state = routeClientNumberState;
+    if (!state.numbers || now < state.at || now - state.at >= ROUTE_CONFIG.hiddenRouteRefreshMs) {
+        var numbers = routeReadClientRouteNumbers();
+        if (numbers) {
+            state.numbers = numbers;
+            state.at = now;
+        } else if (!state.numbers) {
+            return null;
+        }
+    }
+    return Object.prototype.hasOwnProperty.call(state.numbers, key) ? state.numbers[key] : null;
 }
 
 function routeFiniteNumber(value) {
@@ -170,6 +510,7 @@ function routeLogState(s, event, extra) {
         doorOpening: typeof reliable.doorOpening === 'boolean' ? reliable.doorOpening : null,
         turnback: t ? t.turnback : null,
         baseReversed: t ? t.baseReversed : null,
+        baseReversedReliable: t ? t.baseReversedReliable : null,
         targetReversed: t ? t.targetReversed : null,
         actualReversed: typeof reliable.reversed === 'boolean' ? reliable.reversed : obs.knownReversed
     };
@@ -179,6 +520,18 @@ function routeLogState(s, event, extra) {
         }
     }
     routeLog(s, event, fields);
+}
+
+function routeFormatStopListForLog(stops) {
+    if (!stops || !stops.length) return '';
+    var parts = [];
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (!stop) continue;
+        var flag = stop.turnbackKnown ? (stop.turnbackPlatform ? '!T' : '!F') : '!?';
+        parts.push(routeText(stop.name) + '@' + routeText(stop.platformId) + flag);
+    }
+    return parts.join(',');
 }
 
 function routeLogOnce(s, key, event, extra) {
@@ -209,6 +562,10 @@ function routeCreate() {
         active: null,
         pending: null,
         transition: null,
+        // Set when MTR hands over a hidden route.  JCM keeps reporting the
+        // previous this-route for a while, so the old route must not be
+        // adopted as a new service while the handover is still in progress.
+        hiddenHandoff: null,
         progress: {
             stopIndex: 0,
             mapStartIndex: 0,
@@ -228,6 +585,7 @@ function routeCreate() {
             contradictionId: null,
             contradictionSince: null,
             uncommittedRouteId: null,
+            hiddenCandidates: {},
             uncommittedSince: null,
             lastPosition: null,
             sawPriorStop: false,
@@ -237,7 +595,9 @@ function routeCreate() {
             loggedReadyId: 0,
             loggedPartialId: 0,
             thisStopsAt: null,
-            thisStopsRouteId: ''
+            thisStopsRouteId: '',
+            nextStopsApiFailed: false,
+            limitedStopsSince: null
         }
     };
 }
@@ -510,6 +870,10 @@ function routeMetaFor(obs, routeId, stops, source) {
             if (endStop && endStop.name) meta.destination = endStop.name;
         }
     }
+    if (meta.routeNumber === null) {
+        var clientNumber = routeClientRouteNumber(routeId, obs && typeof obs.now === 'number' ? obs.now : null);
+        if (clientNumber !== null) meta.routeNumber = clientNumber;
+    }
     return { meta: meta, conflicts: conflicts };
 }
 
@@ -589,6 +953,7 @@ function routeReadVehicleData(vehicle, state, now) {
         doorOpening: null,
         dwell: null,
         reversed: null,
+        stopsFullyFetched: null,
         departureNumber: '',
         thisMeta: null,
         nextMeta: null,
@@ -650,6 +1015,13 @@ function routeReadVehicleData(vehicle, state, now) {
     if (reversedCall.ok) {
         var reversedValue = routeBoolean(reversedCall.value);
         if (reversedValue !== null) obs.reversed = reversedValue;
+    }
+
+    var fetchedCall = routeSafeCall(vehicle, 'isStopsDataFullyFetched');
+    if (!fetchedCall.ok && !fetchedCall.missing && fetchedCall.error) obs.errors.push({ api: 'isStopsDataFullyFetched', type: fetchedCall.error });
+    if (fetchedCall.ok) {
+        var fetchedValue = routeBoolean(fetchedCall.value);
+        if (fetchedValue !== null) obs.stopsFullyFetched = fetchedValue;
     }
 
     var depCall = routeSafeCall(vehicle, 'getDepartureIndex');
@@ -764,7 +1136,29 @@ function routeEnsureNextStops(obs) {
     if (!obs) return null;
     if (obs.nextStopsLoaded) return obs.nextStops;
     obs.nextStopsLoaded = true;
+    // JCM 2.2.5 getNextRouteStops() scans allStops and dereferences
+    // stop.route, so a hidden route anywhere after the next stop raises
+    // NullPointerException.  JCM 2.2.2 did not throw and still returned a
+    // useful next-route list, so try the API once and only fall back to
+    // allStops after it actually fails.  Visible next routes are then
+    // recovered by the ALL candidate; hidden next routes are detected from
+    // allStops directly.
+    var all = routeEnsureAllStops(obs);
+    var hasHiddenAhead = routeAllStopsContainHiddenStopAhead(all, obs.railProgress);
+    var stateObservation = obs.state && obs.state.observation ? obs.state.observation : null;
+    if (hasHiddenAhead && stateObservation && stateObservation.nextStopsApiFailed) {
+        obs.nextStopsOk = true;
+        obs.nextStops = [];
+        return obs.nextStops;
+    }
     var list = routeReadList(obs.vehicle, 'getNextRouteStops', obs);
+    if (!list.ok && hasHiddenAhead) {
+        if (stateObservation) stateObservation.nextStopsApiFailed = true;
+        obs.nextStopsOk = true;
+        obs.nextStops = [];
+        return obs.nextStops;
+    }
+    if (list.ok && stateObservation) stateObservation.nextStopsApiFailed = false;
     obs.nextStopsOk = list.ok;
     obs.nextStops = list.stops;
     return obs.nextStops;
@@ -1355,6 +1749,43 @@ function routeAcceptPendingCandidate(s, transition, incoming, obs, now) {
 function routePrefetchNextRoute(s, obs, now) {
     var transition = s.transition;
     if (!transition) return;
+    // A hidden next route never builds the metadata that
+    // routeCommitNextRoute requires (its stops carry no route), so the
+    // handover is detected here from the raw next route id instead and the
+    // service ends without waiting for a commit that would never happen.
+    // The verdict is accumulated during the approach, but the display only
+    // switches once the train has actually arrived, so a still-syncing
+    // visible through-route cannot blank the service display early.
+    // At a shared terminal platform MTR's ExtraData can already report the
+    // upcoming route as thisRouteId while nextRouteId points one route
+    // further.  Check both ids rather than assuming hidden is always next.
+    var hiddenNextId = '';
+    if (obs) {
+        var visibilityIds = [];
+        if (obs.rawNextRouteId && obs.rawNextRouteId !== transition.fromRouteId) {
+            visibilityIds.push(obs.rawNextRouteId);
+        }
+        if (obs.rawThisRouteId && obs.rawThisRouteId !== transition.fromRouteId &&
+            visibilityIds.indexOf(obs.rawThisRouteId) < 0) {
+            visibilityIds.push(obs.rawThisRouteId);
+        }
+        var nextStops = visibilityIds.length ? routeEnsureNextStops(obs) : null;
+        for (var vIdx = 0; vIdx < visibilityIds.length; vIdx++) {
+            if (routeRouteVisibility(s, obs, visibilityIds[vIdx], nextStops, 'next', now) === 'hidden') {
+                hiddenNextId = visibilityIds[vIdx];
+                break;
+            }
+        }
+    }
+    if (hiddenNextId && transition.arrived) {
+        s.hiddenHandoff = { routeId: hiddenNextId, fromRouteId: transition.fromRouteId || '' };
+        routeLogState(s, 'hidden-route', {
+            hiddenRouteId: hiddenNextId,
+            reason: 'next-route-hidden'
+        });
+        routeEnterOutOfService(s, obs, now, 'hidden-route');
+        return;
+    }
     if (!s.pending || s.pending.transitionId !== transition.id) {
         s.pending = {
             status: 'EMPTY',
@@ -1437,6 +1868,15 @@ function routeCreateTransition(s, terminal, obs, now, directArrived, beforePhase
     if (activeStop && activeStop.turnbackKnown) turnback = !!activeStop.turnbackPlatform;
     var historyReliable = !(directArrived && !routeHasDirectionHistory(s));
     var baseReversed = typeof obs.reversed === 'boolean' ? obs.reversed : null;
+    // A base captured while JCM still reports the incoming route (or no
+    // route at all) describes the incoming direction.  One captured after
+    // JCM already switched to an outgoing route the script has not adopted
+    // yet already describes the outgoing direction, so flipping it at
+    // commit would restore the incoming direction; such bases are
+    // provisional and may be reconciled from the live value at departure.
+    var baseCapturedAfterSwitch = !!(obs && obs.rawThisRouteId && s.active && s.active.routeId &&
+        obs.rawThisRouteId !== s.active.routeId);
+    var baseReversedReliable = historyReliable && !baseCapturedAfterSwitch && baseReversed !== null;
     var transition = {
         id: s.sequence,
         fromRouteId: s.active ? s.active.routeId : '',
@@ -1448,6 +1888,7 @@ function routeCreateTransition(s, terminal, obs, now, directArrived, beforePhase
         departed: false,
         turnback: turnback,
         baseReversed: baseReversed,
+        baseReversedReliable: baseReversedReliable,
         targetReversed: null,
         createdAt: now,
         arrivedAt: null,
@@ -1485,21 +1926,45 @@ function routeCreateTransition(s, terminal, obs, now, directArrived, beforePhase
 // JCM's per-stop turnback flag depends on the vehicle path captured when
 // stop data was requested, so after a reload it can read false at a genuine
 // turnback terminal.  The stop sequence is timing-independent evidence:
-// when the outgoing route's second stop is the station the train arrived
-// from, it is going back the way it came.
+// when the outgoing route's stops run back along the incoming stops (in
+// reverse order), it is going back the way it came.  Only the immediate
+// predecessor needs not match: a skip pattern can differ between the
+// directions, so the first outgoing stops may serve stations the incoming
+// route skipped before reaching a shared one.
 function routeTurnbackFromStopSequence(s, transition) {
     if (!s.active || !s.pending || !s.pending.snapshot) return null;
     var stops = s.active.stops;
     var index = transition.terminal.stopIndex;
     if (!stops || index <= 0 || index >= stops.length) return null;
-    var previous = stops[index - 1];
     var pendingStops = s.pending.snapshot.stops;
-    if (!previous || !previous.name || !pendingStops || pendingStops.length < 2) return null;
+    if (!pendingStops || pendingStops.length < 2) return null;
     var first = pendingStops[0];
-    var second = pendingStops[1];
-    if (!first || !second || !first.name || !second.name) return null;
-    if (!routeSameStation(first.name, transition.terminal.stationName)) return null;
-    return routeSameStation(second.name, previous.name);
+    if (!first || !first.name || !routeSameStation(first.name, transition.terminal.stationName)) return null;
+    var matched = false;
+    var lastMatchedIndex = index;
+    for (var j = 1; j < pendingStops.length; j++) {
+        var outgoing = pendingStops[j];
+        if (!outgoing || !outgoing.name) continue;
+        var foundHere = false;
+        for (var k = lastMatchedIndex - 1; k >= 0; k--) {
+            var incoming = stops[k];
+            if (!incoming || !incoming.name) continue;
+            if (!routeSameStation(outgoing.name, incoming.name)) continue;
+            lastMatchedIndex = k;
+            matched = true;
+            foundHere = true;
+            break;
+        }
+        // An outgoing stop that only matches at or above the last matched
+        // incoming index runs forward along the incoming route, not back.
+        if (!foundHere) {
+            for (var m = index - 1; m >= lastMatchedIndex; m--) {
+                var forward = stops[m];
+                if (forward && forward.name && routeSameStation(outgoing.name, forward.name)) return false;
+            }
+        }
+    }
+    return matched;
 }
 
 function routeDetermineTurnback(s, obs, transition) {
@@ -1784,7 +2249,7 @@ function routeDetectArrival(s, obs, now) {
     return true;
 }
 
-function routeCommitNextRoute(s, now) {
+function routeCommitNextRoute(s, obs, now) {
     var t = s.transition;
     var p = s.pending;
     if (s.phase !== 'TERMINAL' || !t || !t.arrived || t.committed) return false;
@@ -1815,7 +2280,34 @@ function routeCommitNextRoute(s, now) {
         return false;
     }
 
+    routeLogOnce(s, 'turnback-detail:' + t.id, 'turnback-detail', {
+        incomingRouteId: s.active ? s.active.routeId : '',
+        incomingRouteName: s.active ? s.active.routeName : '',
+        incomingDestination: s.active ? s.active.destination : '',
+        pendingRouteName: p.snapshot.routeName,
+        pendingDestination: p.snapshot.destination,
+        sequenceTurnback: routeTurnbackFromStopSequence(s, t),
+        incomingStops: routeFormatStopListForLog(s.active ? s.active.stops : null),
+        pendingStops: routeFormatStopListForLog(p.snapshot.stops)
+    });
     s.active = p.snapshot;
+    // A hidden next route is switched to exactly like any other next route, but
+    // the switch ends the service instead of starting a normal run, so the car
+    // shows 回送 from the moment MTR hands over the route.
+    var commitStops = obs && p.snapshot.routeId === obs.rawThisRouteId ? routeEnsureThisStops(obs) :
+        (obs && p.snapshot.routeId === obs.rawNextRouteId ? routeEnsureNextStops(obs) : null);
+    if (routeIsHiddenVerdict(s, obs, p.snapshot.routeId, commitStops,
+        p.snapshot.routeId === (obs && obs.rawThisRouteId) ? 'this' : 'next', now)) {
+        s.hiddenHandoff = { routeId: p.snapshot.routeId, fromRouteId: t.fromRouteId || '' };
+        routeLogState(s, 'hidden-route', {
+            committedStatus: p.status,
+            cacheSource: p.source || '',
+            hiddenRouteId: p.snapshot.routeId,
+            reason: 'next-route-hidden'
+        });
+        routeEnterOutOfService(s, obs, now, 'hidden-route');
+        return true;
+    }
     s.progress.stopIndex = 0;
     s.progress.mapStartIndex = 0;
     s.progress.stopped = true;
@@ -1836,6 +2328,14 @@ function routeSyncCommittedDirection(s, obs) {
     if (!transition || !transition.committed) return;
     if (typeof transition.targetReversed !== 'boolean' || typeof obs.reversed !== 'boolean') return;
     if (transition.targetReversed === obs.reversed) return;
+    // A base captured before JCM switched routes makes the committed
+    // target trustworthy: a still-lagging isReversed at departure must not
+    // undo it.  Only once the train is confirmed past the terminal stop on
+    // the new route may the live value correct a wrong turnback verdict.
+    // Provisional bases (reload/direct arrival) reconcile as soon as JCM
+    // reports the committed route, as before.
+    if (transition.baseReversedReliable === true &&
+        !routeHasProgressBeyondTerminal(s.active, obs)) return;
     // JCM isReversed lags the internal route switch around departure, so
     // following it immediately would undo a correct turnback flip (the
     // display reverts as soon as the train departs).  Only reconcile once
@@ -1920,8 +2420,13 @@ function routeStopsPrefixMatches(activeStops, observedStops) {
     for (var i = 0; i < count; i++) {
         var a = activeStops[i], b = observedStops[i];
         if (!a || !b) return false;
-        if (!b.routeId || b.routeId !== a.routeId) return false;
-        if (b.platformId && a.platformId && b.platformId !== a.platformId) return false;
+        // A missing stop route id is unknown metadata, not a different
+        // route; station order is the confirmation evidence here.
+        if (b.routeId && a.routeId && b.routeId !== a.routeId) return false;
+        // The shared boundary platform can legitimately differ between a
+        // prefetch snapshot and JCM's this-route list (see
+        // routeValidateConnection), so only later platform ids must agree.
+        if (i > 0 && b.platformId && a.platformId && b.platformId !== a.platformId) return false;
         if (!routeSameStation(a.name, b.name)) return false;
     }
     return true;
@@ -1952,6 +2457,18 @@ function routeReleaseTransition(s, reason, now, fromPhase) {
 }
 
 function routeFinishHandoff(s, snapshot, obs, now, reason) {
+    // Recovery/contradiction handoffs adopt the live route directly; never
+    // resurrect a confirmed hidden route as a normal service through them.
+    if (routeIsHiddenVerdict(s, obs, obs && obs.rawThisRouteId ? obs.rawThisRouteId : snapshot.routeId,
+        routeEnsureThisStops(obs), 'this', now)) {
+        s.hiddenHandoff = {
+            routeId: obs && obs.rawThisRouteId ? obs.rawThisRouteId : snapshot.routeId,
+            fromRouteId: s.transition ? s.transition.fromRouteId || '' : ''
+        };
+        routeLogState(s, 'hidden-route', { reason: 'handoff-hidden-route' });
+        routeEnterOutOfService(s, obs, now, 'hidden-route');
+        return;
+    }
     var fromPhase = s.phase;
     var index = routeFindProgressIndex(snapshot, obs, 0);
     s.active = snapshot;
@@ -2233,7 +2750,84 @@ function routeEnterOutOfService(s, obs, now, reason) {
     }
 }
 
+// JCM 2.2.5 getThisRouteStops() maps the next stop index to a route's stop
+// list.  At a shared terminal platform that follows a hidden route, the raw
+// ExtraData route id can already be the visible outgoing route while the
+// stop list still belongs to the hidden incoming route (all stops have
+// route == null).  Adopting that mismatch starts RUNNING with the wrong
+// stops and the incoming direction before departure.  When all passed stops
+// are route-less but allStops resolves this route as visible, wait for the
+// stop list to catch up.
+function routeStartStopsAreHiddenRouteMismatch(obs, routeId, stops) {
+    if (!obs || !stops || !stops.length) return false;
+    var key = routeNormId(routeId);
+    if (!key) return false;
+    for (var i = 0; i < stops.length; i++) {
+        if (stops[i] && stops[i].routeId) return false;
+    }
+    var allStops = obs.allStopsLoaded ? obs.allStops : (obs.vehicle ? routeEnsureAllStops(obs) : null);
+    if (!allStops || !allStops.length) return false;
+    for (var j = 0; j < allStops.length; j++) {
+        if (allStops[j] && allStops[j].routeId === key) return true;
+    }
+    return false;
+}
+
+// JCM serves limited StopsData (distance -1, turnback flags forced false)
+// until the per-vehicle full stops response arrives.  With distances
+// unavailable getThisRouteStops() matches platforms against the mixed
+// previous/this/next route lists and can point at the outgoing route's
+// stops, causing a vehicle still on the incoming route to be adopted as the
+// next route.  Wait briefly for the full response (with a timeout fallback
+// for servers that disable stops fetching).
+function routeStopsAreLimited(obs, stops) {
+    if (!obs || obs.stopsFullyFetched !== false) return false;
+    if (!stops || !stops.length) return false;
+    for (var i = 0; i < stops.length; i++) {
+        var stop = stops[i];
+        if (stop && stop.distance !== null) return false;
+    }
+    return true;
+}
+
 function routeStartRunning(s, snapshot, obs, now) {
+    // While a hidden handover is in progress the vehicle may still report the
+    // route it just left; adopting that would resurrect the finished service.
+    if (s.hiddenHandoff) {
+        // Once JCM actually reports the hidden route the handover is over, so a
+        // later legit return to fromRouteId is not blocked.
+        if (obs && obs.rawThisRouteId === s.hiddenHandoff.routeId) {
+            s.hiddenHandoff = null;
+        } else if (snapshot.routeId === s.hiddenHandoff.routeId ||
+            snapshot.routeId === s.hiddenHandoff.fromRouteId) {
+            return false;
+        } else {
+            s.hiddenHandoff = null;
+        }
+    }
+    // Starting on a hidden route is the same 回送 service, so it must never be
+    // adopted as a normal run.  Staying in OUT_OF_SERVICE keeps the display
+    // correct until MTR hands over a visible route.  Judge the route JCM
+    // actually reports (raw this route) as well as the snapshot, whose id
+    // can lag it after a reload; a hidden candidate already blocks
+    // adoption here, and the running re-evaluation in routeStep catches
+    // anything adopted before the verdict settles.
+    var startStops = routeEnsureThisStops(obs);
+    if (routeStopsAreLimited(obs, startStops)) {
+        if (s.observation.limitedStopsSince === null || typeof s.observation.limitedStopsSince !== 'number') {
+            s.observation.limitedStopsSince = now;
+        }
+        if (now - s.observation.limitedStopsSince < ROUTE_CONFIG.limitedStopsWaitMs) return false;
+    } else {
+        s.observation.limitedStopsSince = null;
+    }
+    if (obs && obs.rawThisRouteId) {
+        if (routeStartStopsAreHiddenRouteMismatch(obs, obs.rawThisRouteId, startStops)) return false;
+        var rawVerdict = routeRouteVisibility(s, obs, obs.rawThisRouteId, startStops, 'this', now);
+        if (rawVerdict === 'hidden' || rawVerdict === 'candidate') return false;
+    }
+    var snapshotVerdict = routeRouteVisibility(s, obs, snapshot.routeId, startStops, 'this', now);
+    if (snapshotVerdict === 'hidden' || snapshotVerdict === 'candidate') return false;
     s.active = snapshot;
     s.phase = 'RUNNING';
     s.transition = null;
@@ -2415,6 +3009,8 @@ function routeStep(s, obs, now) {
         s.transition.baseReversed === null && s.transition.directionHistoryReliable !== false &&
         typeof obs.reversed === 'boolean') {
         s.transition.baseReversed = obs.reversed;
+        s.transition.baseReversedReliable = !(obs.rawThisRouteId &&
+            s.transition.fromRouteId && obs.rawThisRouteId !== s.transition.fromRouteId);
     }
 
     if (s.phase === 'DEPARTING' && s.transition && s.transition.committed) {
@@ -2433,6 +3029,21 @@ function routeStep(s, obs, now) {
         s.observation.sawPriorStop = true;
     }
     routeUpdateProgress(s, obs, position, now);
+
+    if (s.phase === 'RUNNING' && !s.transition && s.active) {
+        // Re-evaluate the running route itself: a hidden route adopted
+        // before its verdict settled (depot exit, mid-run load, a commit
+        // that raced the sustain window) must still end the service.
+        var runningStops = routeEnsureThisStops(obs);
+        var runningId = obs.rawThisRouteId || s.active.routeId;
+        if (runningStops &&
+            routeIsHiddenVerdict(s, obs, runningId, runningStops, 'this', now)) {
+            s.hiddenHandoff = { routeId: runningId, fromRouteId: s.active.routeId || '' };
+            routeLogState(s, 'hidden-route', { reason: 'running-route-hidden' });
+            routeEnterOutOfService(s, obs, now, 'hidden-route');
+            return;
+        }
+    }
 
     if (s.phase === 'RUNNING') {
         if (s.transition) {
@@ -2465,7 +3076,7 @@ function routeStep(s, obs, now) {
                 });
                 routePrefetchNextRoute(s, obs, now);
                 routeDetermineTurnback(s, obs, arrivedTransition);
-                routeCommitNextRoute(s, now);
+                routeCommitNextRoute(s, obs, now);
                 return;
             }
             if (routeShouldStartApproach(s, obs, position)) {
@@ -2482,7 +3093,7 @@ function routeStep(s, obs, now) {
         routePrefetchNextRoute(s, obs, now);
         if (routeDetectArrival(s, obs, now)) {
             routePrefetchNextRoute(s, obs, now);
-            routeCommitNextRoute(s, now);
+            routeCommitNextRoute(s, obs, now);
             return;
         }
         routeAbortApproachIfNeeded(s, obs, now);
@@ -2499,13 +3110,16 @@ function routeStep(s, obs, now) {
             routeDetermineTurnback(s, obs, transition);
             if (transition.baseReversed === null && typeof obs.reversed === 'boolean') {
                 transition.baseReversed = obs.reversed;
+                transition.baseReversedReliable = !(obs.rawThisRouteId &&
+                    transition.fromRouteId && obs.rawThisRouteId !== transition.fromRouteId) &&
+                    transition.directionHistoryReliable === true;
             }
             routePrefetchNextRoute(s, obs, now);
             routeDetermineTurnback(s, obs, transition);
             var terminalPosition = s.observation.lastPosition;
             var stillStopped = !(terminalPosition && terminalPosition.moving) &&
                 s.observation.departureSince === null;
-            if (stillStopped) routeCommitNextRoute(s, now);
+            if (stillStopped) routeCommitNextRoute(s, obs, now);
             // Never commit a missed terminal stop after movement has begun.
         }
         if (!transition.departed) {

@@ -100,7 +100,7 @@ node tests/mock_tests.js
 git diff --check
 ```
 
-`tests/mock_tests.js` は Node.js 上で JCM API を模擬し、T01〜T38 の連続フレーム検証（スナップショット独立、ALL復元、到着コミット、発車後の引渡し、折返し、再読み込み、異常系、LCD/LED契約）を行います。ゲーム内の実機検証は別途必要です。
+`tests/mock_tests.js` は Node.js 上で JCM API を模擬し、T01〜T58 の連続フレーム検証（スナップショット独立、ALL復元、到着コミット、発車後の引渡し、折返し、再読み込み、異常系、LCD/LED契約）を行います。ゲーム内の実機検証は別途必要です。
 
 ## ライセンス・クレジット
 
