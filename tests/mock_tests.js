@@ -2540,6 +2540,82 @@ test('T54', 'visible next route still commits from allStops when JCM 2.2.5 getNe
     assert.strictEqual(v.calls.nextStops, 1);
 });
 
+test('T59', 'direct depot entry ends service at the last stop even without route IDs on approach', function () {
+    for (const mode of ['depot', 'limited', 'error', 'next-platform']) {
+        const env = makeRouteContext();
+        const state = env.ctx.routeCreate();
+        const scene = makeScene({ allMode: 'adjacent', stopsB: [], nextMetaMissing: true });
+        const v = scene.vehicle;
+        v.stopsFullyFetched = mode !== 'limited';
+        v.rawThisRouteId = v.rawNextRouteId = '';
+        v.thisPlatformId = v.thisStationName = '';
+        v.nextPlatformId = mode === 'next-platform' ? '2021' : '';
+        if (mode === 'error') v.throwOn.getNextRouteId = 'NullPointerException';
+        moving(v, 2946, 11, '');
+        assert.strictEqual(startRoute(env, state, v).outOfService, false);
+        assert.strictEqual(state.phase, 'APPROACHING');
+        moving(v, 3000, 0, '');
+        frame(env, state, v, 2000);
+        v.opening = true;
+        v.door = 1;
+        assert.strictEqual(frame(env, state, v, 1200).outOfService, mode === 'depot', mode);
+        moving(v, 3010, 5, '');
+        if (mode === 'depot') {
+            assert.strictEqual(frame(env, state, v, 2000).outOfService, true);
+            v.rawThisRouteId = '202';
+            v.lists.this.setItems(makeStops(202, {}));
+            assert.strictEqual(frame(env, state, v, 10).routeId, '202');
+        }
+    }
+});
+
+test('T60', 'transiently missing next route at a turnback does not end service', function () {
+    const env = makeRouteContext();
+    const state = env.ctx.routeCreate();
+    const scene = makeScene({ allMode: 'adjacent' });
+    const v = scene.vehicle;
+    v.stopsFullyFetched = true;
+    driveToApproach(env, state, scene);
+    v.lists.next.setItems([]);
+    v.rawThisRouteId = v.rawNextRouteId = '';
+    v.nextPlatformId = v.nextStationName = '';
+    stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+    v.dwell = 5;
+    assert.strictEqual(frame(env, state, v, 10).outOfService, false);
+    assert.strictEqual(frame(env, state, v, 500).outOfService, false);
+    v.rawThisRouteId = v.rawNextRouteId = '202';
+    v.nextPlatformId = '2023';
+    v.lists.next.setItems(scene.stopsB);
+    const view = frame(env, state, v, 10);
+    assert.strictEqual(view.outOfService, false);
+    assert.strictEqual(view.routeId, '202');
+});
+
+test('T58', 'depot arrival with cleared IDs retains only a confirmed hidden handoff', function () {
+    for (const mode of ['confirmed', 'candidate', 'error', 'replaced']) {
+        const env = makeRouteContext();
+        const state = env.ctx.routeCreate();
+        const scene = makeScene({ stopsB: makeStops(202, { routeNullAll: true }), allMode: 'roundUp' });
+        const v = scene.vehicle;
+        env.ctx.MTRClientData = makeKnownRoutesClientData(['101']);
+        v.stopsFullyFetched = true;
+        v.throwOn.getNextRouteStops = 'NullPointerException';
+        driveToApproach(env, state, scene);
+        assert.strictEqual(frame(env, state, v, mode === 'candidate' ? 10 : 2000).outOfService, false);
+        if (mode === 'replaced') {
+            v.rawNextRouteId = '303';
+            frame(env, state, v, 10);
+        }
+        v.rawThisRouteId = '';
+        v.rawNextRouteId = '';
+        if (mode === 'error') v.throwOn.getThisRouteId = 'NullPointerException';
+        stopAt(v, scene.stopsA[3], 0, 3000, { nextStation: '' });
+        v.dwell = 5;
+        assert.strictEqual(frame(env, state, v, 10).outOfService, mode === 'confirmed', mode);
+        assert.strictEqual(frame(env, state, v, 5000).outOfService, mode === 'confirmed', mode);
+    }
+});
+
 test('T55', 'turnback after a hidden depot route is passed uses getNextRouteStops again and flips direction', function () {
     // JCM 2.2.5 only throws from getNextRouteStops while scanning a hidden
     // stop ahead of the next stop index.  Once the hidden depot-exit route

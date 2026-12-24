@@ -18,6 +18,7 @@ var ROUTE_CONFIG = {
     approachAbortHoldMs: 1000,
     runningStopsRefreshMs: 500,
     hiddenRouteRefreshMs: 1000,
+    depotEndHoldMs: 1000,
     weakHiddenRouteRefreshMs: 3000,
     limitedStopsWaitMs: 1500
 };
@@ -578,6 +579,8 @@ function routeCreate() {
             prevStopped: false,
             prevDeparted: false,
             outSince: null,
+            depotSince: null,
+            depotTransitionId: 0,
             departureSince: null,
             approachAbortSince: null,
             changeCandidate: null,
@@ -1777,6 +1780,14 @@ function routePrefetchNextRoute(s, obs, now) {
             }
         }
     }
+    // Depot entry can clear both IDs at the stop. Keep only a confirmed
+    // handoff from this approach, never infer one from missing data alone.
+    if (obs && (obs.rawThisRouteId || obs.rawNextRouteId)) {
+        transition.confirmedHiddenId = hiddenNextId;
+    } else if (obs && transition.arrived && obs.thisRouteIdKnown && obs.nextRouteIdKnown &&
+        transition.confirmedHiddenId && !(s.pending && s.pending.snapshot)) {
+        hiddenNextId = transition.confirmedHiddenId;
+    }
     if (hiddenNextId && transition.arrived) {
         s.hiddenHandoff = { routeId: hiddenNextId, fromRouteId: transition.fromRouteId || '' };
         routeLogState(s, 'hidden-route', {
@@ -1819,7 +1830,35 @@ function routePrefetchNextRoute(s, obs, now) {
     }
 
     if (!candidates.length) {
+        // A direct return to the depot has no hidden route ID, even on
+        // approach. Require the actual end of the full itinerary, not just
+        // a missing next-route cache during a through service.
+        var last = obs.allStopsOk && obs.allStops && obs.allStops[obs.allStops.length - 1];
+        var depotEvidence = transition.arrived && !transition.committed && !s.pending.snapshot &&
+            obs.thisRouteIdKnown && !obs.rawThisRouteId && obs.nextRouteIdKnown && !obs.rawNextRouteId &&
+            !obs.nextPlatformId && !obs.nextStationName && obs.stopsFullyFetched === true &&
+            obs.nextStopsOk && obs.nextStops.length === 0 && last && !last.roundUpStop &&
+            last.routeId === transition.fromRouteId && routeStopMatchesTerminal(last, transition.terminal) &&
+            typeof last.distance === 'number' && last.distance >= 0 && typeof obs.railProgress === 'number' &&
+            Math.abs(last.distance - obs.railProgress) <= ROUTE_CONFIG.stopToleranceM;
+        if (!depotEvidence) {
+            s.observation.depotSince = null;
+            s.observation.depotTransitionId = 0;
+        } else if (s.observation.depotTransitionId !== transition.id) {
+            s.observation.depotSince = now;
+            s.observation.depotTransitionId = transition.id;
+        } else if (now - s.observation.depotSince >= ROUTE_CONFIG.depotEndHoldMs) {
+            s.depotRouteId = transition.fromRouteId;
+            routeEnterOutOfService(s, obs, now, 'end-of-itinerary');
+            return;
+        }
         routeLogOnce(s, 'no-candidates:' + transition.id, 'no-next-candidates', {
+            stopsFullyFetched: obs.stopsFullyFetched,
+            idsKnown: obs.thisRouteIdKnown && obs.nextRouteIdKnown,
+            lastStation: last && last.name,
+            lastRouteId: last && last.routeId,
+            lastDistance: last && last.distance,
+            lastRoundUp: !!(last && last.roundUpStop),
             nextStopsCount: obs.nextStops ? obs.nextStops.length : 0,
             thisStopsCount: obs.thisStops ? obs.thisStops.length : 0,
             allStopsCount: obs.allStops ? obs.allStops.length : 0,
@@ -1831,6 +1870,8 @@ function routePrefetchNextRoute(s, obs, now) {
         });
         return;
     }
+    s.observation.depotSince = null;
+    s.observation.depotTransitionId = 0;
     var chosen = routeChooseCandidate(s, transition, candidates, obs);
     if (!chosen || chosen.conflict || !chosen.candidate) {
         routeLogOnce(s, 'candidate-rejected:' + transition.id, 'next-candidate-rejected', {
@@ -2733,6 +2774,8 @@ function routeEnterOutOfService(s, obs, now, reason) {
     s.observation.uncommittedRouteId = null;
     s.observation.uncommittedSince = null;
     s.observation.approachAbortSince = null;
+    s.observation.depotSince = null;
+    s.observation.depotTransitionId = 0;
     routeLogState(s, 'out-of-service', {
         transitionId: oldId,
         fromPhase: oldPhase,
@@ -2817,6 +2860,11 @@ function routeStopsAreLimited(obs, stops) {
 }
 
 function routeStartRunning(s, snapshot, obs, now) {
+    // JCM can keep returning the completed route's stops on the depot leg.
+    if (s.depotRouteId) {
+        if (!obs.rawThisRouteId && !obs.rawNextRouteId && snapshot.routeId === s.depotRouteId) return false;
+        s.depotRouteId = null;
+    }
     // While a hidden handover is in progress the vehicle may still report the
     // route it just left; adopting that would resurrect the finished service.
     if (s.hiddenHandoff) {
