@@ -2569,12 +2569,12 @@ test('T55', 'turnback after a hidden depot route is passed uses getNextRouteStop
     assert.strictEqual(view.displayReversed, true);
 });
 
-test('T56', 'visible route adoption waits while getThisRouteStops still holds a hidden route stop list', function () {
+test('T56', 'visible route adopts immediately from allStops while getThisRouteStops still holds a hidden route stop list', function () {
     // Hidden -> visible handover at a shared terminal: ExtraData already
     // names the visible outgoing route, but JCM 2.2.5 getThisRouteStops()
     // still returns the hidden incoming route's stops (route == null).
-    // Adopting them would start service with the wrong stops and the
-    // incoming direction before departure.  Wait for the visible stops.
+    // Rebuild the visible route stops from allStops and adopt while stopped
+    // so the destination sign changes before departure.
     const env = makeRouteContext();
     const state = env.ctx.routeCreate();
     const stopsB = makeStops(202, {});
@@ -2583,7 +2583,10 @@ test('T56', 'visible route adoption waits while getThisRouteStops still holds a 
         stop.name = '回送|Deadhead ' + stop.name;
         stop.platform = platformObject('H' + (stop.platform ? stop.platform.getId() : ''));
     });
-    const allItems = hiddenStops.concat(stopsB);
+    // JCM full stops data drops the duplicate shared boundary stop from
+    // allStops and attaches the visible route's first stop as roundUpRoute.
+    hiddenStops[hiddenStops.length - 1].roundUpRoute = stopsB[0];
+    const allItems = hiddenStops.concat(stopsB.slice(1));
     const scene = makeScene({ stopsA: makeStops(101, {}), stopsB: stopsB, allItems: allItems });
     const v = scene.vehicle;
     v.rawThisRouteId = '202';
@@ -2597,23 +2600,16 @@ test('T56', 'visible route adoption waits while getThisRouteStops still holds a 
     v.lists.this.setItems(hiddenStops);
     v.lists.next.setItems([]);
     v.stopsFullyFetched = true;
-    moving(v, 1500, 5, '次一|Next 1');
-    frame(env, state, v, 10);
-    frame(env, state, v, 10);
-    assert.strictEqual(state.phase, 'OUT_OF_SERVICE');
-    assert.strictEqual(state.active, null);
-    // Once JCM switches the this-route list to the visible route, the
-    // vehicle is adopted with the outgoing direction after departure.
-    v.lists.this.setItems(stopsB);
     v.reversed = true;
-    stopAt(v, stopsB[0], 0, 1500, { nextStation: '次一|Next 1' });
-    v.dwell = 5;
-    let view = frame(env, state, v, 10);
-    view = frame(env, state, v, 10);
+    moving(v, 1500, 0, '次一|Next 1');
+    const view = frame(env, state, v, 10);
     assert.strictEqual(state.phase, 'RUNNING');
     assert.strictEqual(state.active.routeId, '202');
     assert.strictEqual(view.routeId, '202');
+    assert.strictEqual(view.destinationRaw, ROUTES[202].destination);
     assert.strictEqual(view.displayReversed, true);
+    assert.strictEqual(json(state.active.stops.map(function (stop) { return stop.name; })),
+        json(ROUTE_STATIONS[202].names));
 });
 
 test('T57', 'start adoption waits out limited JCM stops data instead of adopting the next route', function () {

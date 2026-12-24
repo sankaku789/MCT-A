@@ -2758,6 +2758,32 @@ function routeEnterOutOfService(s, obs, now, reason) {
 // stops and the incoming direction before departure.  When all passed stops
 // are route-less but allStops resolves this route as visible, wait for the
 // stop list to catch up.
+// Rebuild a visible route's start snapshot from the complete stop list when
+// getThisRouteStops() is still returning the preceding hidden route's stops.
+// The shared boundary stop of the visible route may live in the previous
+// stop's roundUpStop rather than in allStops itself.
+function routeBuildStartSnapshotFromAllStops(obs, routeId) {
+    var key = routeNormId(routeId);
+    if (!obs || !key) return null;
+    var allStops = obs.allStopsLoaded ? obs.allStops : (obs.vehicle ? routeEnsureAllStops(obs) : null);
+    if (!allStops || !allStops.length) return null;
+    var boundary = null;
+    var collected = [];
+    for (var i = 0; i < allStops.length; i++) {
+        var stop = allStops[i];
+        if (!stop) continue;
+        if (stop.roundUpStop && stop.roundUpStop.routeId === key) boundary = stop.roundUpStop;
+        if (stop.routeId === key) collected.push(stop);
+    }
+    if (boundary && (!collected.length ||
+        boundary.platformId !== collected[0].platformId ||
+        !routeSameStation(boundary.name, collected[0].name))) {
+        collected.unshift(boundary);
+    }
+    if (collected.length < 2) return null;
+    return routeBuildSnapshotFromStopList(obs, key, collected, false);
+}
+
 function routeStartStopsAreHiddenRouteMismatch(obs, routeId, stops) {
     if (!obs || !stops || !stops.length) return false;
     var key = routeNormId(routeId);
@@ -2822,7 +2848,12 @@ function routeStartRunning(s, snapshot, obs, now) {
         s.observation.limitedStopsSince = null;
     }
     if (obs && obs.rawThisRouteId) {
-        if (routeStartStopsAreHiddenRouteMismatch(obs, obs.rawThisRouteId, startStops)) return false;
+        if (routeStartStopsAreHiddenRouteMismatch(obs, obs.rawThisRouteId, startStops)) {
+            var rebuilt = routeBuildStartSnapshotFromAllStops(obs, obs.rawThisRouteId);
+            if (!rebuilt) return false;
+            snapshot = rebuilt;
+            startStops = rebuilt.stops;
+        }
         var rawVerdict = routeRouteVisibility(s, obs, obs.rawThisRouteId, startStops, 'this', now);
         if (rawVerdict === 'hidden' || rawVerdict === 'candidate') return false;
     }
