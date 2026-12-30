@@ -47,7 +47,7 @@ ID形式: `mct_a_<幅>_<役割>`
   - 終点まで6駅になると駅名を固定し、矢印で現在位置を進めます
   - 停車中の英語表示は「Now stopping at」です
 - ドア開閉に連動する緑のUVカットガラス表現
-- 進行方向に連動する前照灯・尾灯、丸形前照灯
+- 進行方向に連動する前照灯・尾灯
 - 走行音・ドア音：MTR4本体のEidan 9000系サウンドを使用
 - 貫通扉の通行と乗降判定用のインテリアマーカー
 
@@ -89,7 +89,7 @@ assets/mtr/
 - 運行状態と次路線キャッシュは `mct_route.js` が一元管理し、LCD・LED は同一フレームの `RouteView` のみを描画入力にします。
 - デバッグログは `CONFIG.debugRoute = true` で切り替えられます（利用可能な `console.log` / `print` がある環境でのみ出力）。
 - 車両定義の `bveSoundBaseResource` に `eidan_9000` を設定し、MTR4本体同梱のEidan 9000系サウンド（走行音・ドア音）を使用しています。
-- 横長の前照灯・尾灯は `headlight_glow` / `taillight_glow`、丸形前照灯は `projector_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
+- 前照灯・尾灯は `headlight_glow` / `taillight_glow` です。Mc/Tc で `ON_ROUTE_FORWARDS` と `ON_ROUTE_BACKWARDS` の条件が反転します。
 - 詳細なパーツ構成や描画条件は、各車両の `properties_mct_a_*.json` と OBJ/MTL を参照してください。
 
 スクリプトの構文確認と模擬テスト:
