@@ -59,7 +59,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -121,7 +121,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -183,7 +183,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -245,7 +245,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -307,7 +307,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -369,7 +369,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -431,7 +431,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     },
     {
@@ -493,7 +493,7 @@
       "legacySpeedSoundCount": 1,
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
-      "legacyDoorSoundBaseResource": "mct_a",
+      "legacyDoorSoundBaseResource": "",
       "legacyDoorCloseSoundTime": 0.5
     }
   ],
