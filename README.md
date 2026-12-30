@@ -93,7 +93,7 @@ assets/mtr/
 
 ### 元作品・第三者クレジット
 
-詳細な出典は [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) を参照してください。
+詳細な出典は [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) を参照してください。
 
 - **元作品（車体モデル）**: 水音車両 MCT-A（Minato Commuter Train A）
   - 作者：水音車両（meitetsu600V）
