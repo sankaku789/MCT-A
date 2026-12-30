@@ -1,5 +1,7 @@
 # MCT-A (Minato Commuter Train A) — MTR4 Resource Pack
 
+日本語 | [English](README.en.md) | [中文](README.zh-CN.md)
+
 水音車両（meitetsu600V）氏制作の RealTrainMod (RTM) 向け車両パック **「MCT-A（Minato Commuter Train A）」** を、Minecraft Transit Railway 4（MTR4）および JCM 2.2 向けに移植・再構成したリソースパックです。
 
 標準幅（Narrow）と広幅（Wide）の 2 タイプ、それぞれ 4 車種（Mc・T・M・Tc）を収録しています。
